@@ -86,9 +86,9 @@
     </div>
 
     <div id="punchBox" class="hide">
-      <label id="selfieLabel">ถ่ายเซลฟี่</label>
-      <label class="photo" for="photo"><span id="photoText">แตะเพื่อถ่ายรูปตัวเอง</span><img id="preview" class="hide" alt=""></label>
-      <input id="photo" type="file" accept="image/*" capture="user" class="hide">
+      <label id="selfieLabel">ถ่ายรูปนาฬิกาในร้าน</label>
+      <label class="photo" for="photo"><span id="photoText">แตะเพื่อถ่ายรูปนาฬิกาของสาขา<br>ให้เห็นเวลาชัดเจน</span><img id="preview" class="hide" alt=""></label>
+      <input id="photo" type="file" accept="image/*" capture="environment" class="hide">
       <button class="go" id="goPunch" type="button">ลงเวลา</button>
     </div>
 
@@ -98,7 +98,7 @@
       <label for="pin">รหัส PIN (ใช้ครั้งเดียวตอนลงทะเบียน)</label>
       <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
       <div class="consent">
-        บริษัทจะเก็บบัญชี LINE ตำแหน่ง GPS และรูปเซลฟี่ของคุณ เพื่อใช้บันทึกเวลาทำงานและคำนวณค่าแรงเท่านั้น
+        บริษัทจะเก็บบัญชี LINE ตำแหน่ง GPS และรูปนาฬิกาที่สาขาตอนลงเวลา เพื่อใช้บันทึกเวลาทำงานและคำนวณค่าแรงเท่านั้น
         เก็บรูปไว้ไม่เกิน 90 วัน และคุณขอดูหรือขอลบข้อมูลของตัวเองได้ที่ฝ่ายบุคคล
         <label><input type="checkbox" id="consent"> ข้าพเจ้ายินยอมให้เก็บและใช้ข้อมูลตามข้อความข้างต้น</label>
       </div>
@@ -240,7 +240,7 @@
     if (r.status === 'ACTIVE') {
       $('who').textContent = r.name;
       selfieRequired = r.selfieRequired !== false;
-      $('selfieLabel').textContent = selfieRequired ? 'ถ่ายเซลฟี่ (จำเป็น)' : 'ถ่ายเซลฟี่ (ไม่บังคับ)';
+      $('selfieLabel').textContent = selfieRequired ? 'ถ่ายรูปนาฬิกาในร้าน (จำเป็น)' : 'ถ่ายรูปนาฬิกาในร้าน (ไม่บังคับ)';
       open_('tabs'); open_('punchBox');
       loadLeave();
       return;
@@ -608,7 +608,7 @@
   }
 
   $('goPunch').onclick = function () {
-    if (selfieRequired && !photoData) { show('กรุณาถ่ายเซลฟี่ก่อน', 'err'); return; }
+    if (selfieRequired && !photoData) { show('กรุณาถ่ายรูปนาฬิกาในร้านก่อน', 'err'); return; }
     busy(true); show('กำลังหาตำแหน่ง GPS...', 'info');
     getPos().then(function (pos) {
       show('กำลังบันทึก...', 'info');
