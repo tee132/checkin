@@ -28,8 +28,8 @@
   .consent { font-size: 13px; color: #475467; background: #f9fafb; border: 1px solid #eaecf0; border-radius: 10px; padding: 12px; margin-top: 12px; line-height: 1.6; }
   .consent label { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: #1d2939; }
   .consent input { width: auto; padding: 0; margin-top: 2px; }
-  .tabs { display: flex; gap: 6px; margin-bottom: 4px; }
-  .tabs button { flex: 1; padding: 10px; border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; font-size: 15px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .tabs button { flex: 1 1 22%; padding: 10px; border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; font-size: 15px; }
   .tabs button.on { background: #1f3864; color: #fff; border-color: #1f3864; }
   .hide { display: none; }
   .quota { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
@@ -46,6 +46,13 @@
   .st.a { background: #ecfdf3; color: #05603a; }
   .st.r { background: #fef3f2; color: #b42318; }
   .st.g { background: #f2f4f7; color: #667085; }
+  .sec { font-weight: 700; color: #1d2939; margin: 18px 0 2px; font-size: 15px; }
+  .days { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
+  .days button { flex: 0 0 auto; padding: 8px 10px; border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; font-size: 13px; line-height: 1.3; }
+  .days button.on { background: #1f3864; color: #fff; border-color: #1f3864; }
+  .item select { margin-top: 8px; padding: 9px; font-size: 15px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #475467; }
+  .nav button { border: 1px solid #d0d5dd; background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 14px; }
   .empty { color: #98a2b3; font-size: 14px; text-align: center; padding: 18px 0; }
   .foot { text-align: center; color: #98a2b3; font-size: 12px; margin-top: 14px; }
 </style>
@@ -64,6 +71,7 @@
       <button type="button" id="tabLeave">ลา</button>
       <button type="button" id="tabHist">ประวัติ</button>
       <button type="button" id="tabApprove" class="hide">อนุมัติ</button>
+      <button type="button" id="tabTeam" class="hide">ทีม</button>
     </div>
 
     <div id="punchBox" class="hide">
@@ -118,8 +126,22 @@
       <div id="histList" class="list"><div class="empty">กำลังโหลด...</div></div>
     </div>
 
+    <div id="teamBox" class="hide">
+      <select id="teamBranch" class="hide"></select>
+      <div class="sec">วันนี้</div>
+      <div id="todayList" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <div class="sec">จัดกะ</div>
+      <div class="nav"><button type="button" id="wkPrev">‹ ก่อนหน้า</button><span id="wkLabel"></span><button type="button" id="wkNext">ถัดไป ›</button></div>
+      <div id="dayStrip" class="days"></div>
+      <div id="shiftCount" class="quota" style="margin-top:10px"></div>
+      <div id="rosterList" class="list"></div>
+    </div>
+
     <div id="approveBox" class="hide">
+      <div class="sec">ใบลา / วันหยุด</div>
       <div id="pendList" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <div class="sec">ขอแก้เวลา</div>
+      <div id="adjList" class="list"><div class="empty">กำลังโหลด...</div></div>
     </div>
 
     <div id="msg" class="msg"></div>
@@ -211,7 +233,7 @@
     if (r.status === 'PENDING' || r.status === 'WRONG_BRANCH') { open_('tabs'); }
   }
 
-  var TABS = [['tabPunch', 'punchBox'], ['tabAdj', 'adjBox'], ['tabLeave', 'leaveBox'], ['tabHist', 'histBox'], ['tabApprove', 'approveBox']];
+  var TABS = [['tabPunch', 'punchBox'], ['tabAdj', 'adjBox'], ['tabLeave', 'leaveBox'], ['tabHist', 'histBox'], ['tabApprove', 'approveBox'], ['tabTeam', 'teamBox']];
   var isManager = false;
 
   function selectTab(id) {
@@ -222,6 +244,7 @@
       else { b.classList.remove('on'); hide(t[1]); }
     });
     if (id === 'tabApprove') $('tabApprove').classList.remove('hide');
+    if (id === 'tabTeam') $('tabTeam').classList.remove('hide');
     $('msg').className = 'msg';
   }
   TABS.forEach(function (t) {
@@ -229,7 +252,8 @@
     if (!b) return;
     b.onclick = function () {
       selectTab(t[0]);
-      if (t[0] === 'tabApprove') loadPending();
+      if (t[0] === 'tabApprove') { loadPending(); loadAdj(); }
+      if (t[0] === 'tabTeam') loadTeam();
       if (t[0] === 'tabLeave') loadLeave();
       if (t[0] === 'tabHist') loadHistory();
     };
@@ -281,7 +305,7 @@
     call({ action: 'leaveMine' }).then(function (r) {
       if (!r || !r.ok) return;
       isManager = !!r.isManager;
-      if (isManager) $('tabApprove').classList.remove('hide');
+      if (isManager) { $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); }
       var sel = $('lvType');
       if (!sel.options.length) {
         (r.types || []).forEach(function (t) {
@@ -314,6 +338,122 @@
       if (r.ok) { $('lvReason').value = ''; $('lvFile').value = ''; loadLeave(); }
     });
   };
+
+  /* ---------- manager: time corrections ---------- */
+
+  function loadAdj() {
+    $('adjList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'adjPending' }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('adjList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      if (!(r.pending || []).length) { $('adjList').innerHTML = '<div class="empty">ไม่มีคำขอแก้เวลา</div>'; return; }
+      $('adjList').innerHTML = r.pending.map(function (x) {
+        return '<div class="item" data-id="' + esc(x.id) + '"><b>' + esc(x.name) + '</b> · ' + esc(x.type) + '<br>' +
+          esc(x.when) + (x.reason ? '<br>' + esc(x.reason) : '') +
+          '<div class="row"><button class="okb" data-d="อนุมัติ">อนุมัติ</button><button class="nob" data-d="ไม่อนุมัติ">ไม่อนุมัติ</button></div></div>';
+      }).join('');
+      Array.prototype.forEach.call($('adjList').querySelectorAll('button'), function (b) {
+        b.onclick = function () {
+          b.disabled = true;
+          call({ action: 'adjDecide', id: b.parentNode.parentNode.getAttribute('data-id'), decision: b.getAttribute('data-d') })
+            .then(function (res) { if (!res) return; show(res.message || '', res.ok ? 'ok' : 'err'); loadAdj(); });
+        };
+      });
+    });
+  }
+
+  /* ---------- manager: team today and shifts ---------- */
+
+  var teamBranch = '', wkStart = '', selDay = 0, roster = null;
+  function addDays(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+
+  function loadTeam() {
+    $('todayList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'teamToday', branchId: teamBranch }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('todayList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      teamBranch = r.branchId;
+      var sel = $('teamBranch');
+      if ((r.branches || []).length > 1 && !sel.options.length) {
+        r.branches.forEach(function (b) { var o = document.createElement('option'); o.value = b.id; o.textContent = b.name; sel.appendChild(o); });
+        sel.value = teamBranch; open_('teamBranch');
+        sel.onchange = function () { teamBranch = sel.value; loadTeam(); };
+      }
+      $('todayList').innerHTML = !(r.people || []).length ? '<div class="empty">ยังไม่มีพนักงานในสาขานี้</div>' :
+        r.people.map(function (p) {
+          var tag, cls;
+          if (p.status === 'สาย') { tag = 'สาย ' + p.lateMin + ' นาที'; cls = 'r'; }
+          else if (p.status === 'ขาด') { tag = 'ขาด'; cls = 'r'; }
+          else if (p.status === 'ยังไม่มา') { tag = 'ยังไม่มา'; cls = 'g'; }
+          else if (p.status === 'ไม่มีกะ') { tag = 'ไม่มีกะ'; cls = 'g'; }
+          else if (p.status === 'หยุด' || p.status === 'ลา') { tag = p.leaveType || p.status; cls = 'w'; }
+          else if (p.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'a'; }
+          else if (p.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
+          else { tag = p.status === 'ปกติ' ? 'ตรงเวลา' : p.status; cls = 'a'; }
+          return '<div class="item"><b>' + esc(p.name) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
+            (p.inT ? '<br>เข้า ' + p.inT + (p.outT ? ' · ออก ' + p.outT : '') : '') + (p.shift ? '<br>กะ ' + esc(p.shift) : '') + '</div>';
+        }).join('');
+      if (!wkStart) wkStart = r.date;
+      loadRoster();
+    });
+  }
+
+  function loadRoster() {
+    $('rosterList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'rosterGet', branchId: teamBranch, start: wkStart }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('rosterList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      roster = r;
+      $('wkLabel').textContent = dayLabel(r.days[0]) + ' ถึง ' + dayLabel(r.days[6]);
+      $('dayStrip').innerHTML = r.days.map(function (d, i) {
+        return '<button type="button" data-i="' + i + '" class="' + (i === selDay ? 'on' : '') + '">' + dayLabel(d).replace(' ', '<br>') + '</button>';
+      }).join('');
+      Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (b) {
+        b.onclick = function () { selDay = Number(b.getAttribute('data-i')); loadRosterDay(); 
+          Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); }); };
+      });
+      loadRosterDay();
+    });
+  }
+
+  function loadRosterDay() {
+    var r = roster, d = r.days[selDay];
+    var count = {};
+    r.people.forEach(function (p) { var v = p.plan[selDay] || 'ไม่ได้ระบุ'; count[v] = (count[v] || 0) + 1; });
+    $('shiftCount').innerHTML = Object.keys(count).map(function (k) {
+      var label = k === 'OFF' || k === 'OFF_PENDING' ? 'หยุด' : k;
+      return '<span>' + esc(label) + ' ' + count[k] + ' คน</span>';
+    }).join('');
+    $('rosterList').innerHTML = r.people.map(function (p) {
+      var v = p.plan[selDay];
+      var opts = '<option value="">ไม่ได้ระบุ (ดูจากเวลาที่สแกน)</option>' +
+        r.shifts.map(function (s) { return '<option value="' + s + '">กะ ' + s.replace('-', ' ถึง ') + '</option>'; }).join('') +
+        '<option value="OFF">วันหยุด</option>';
+      return '<div class="item"><b>' + esc(p.name) + '</b>' +
+        '<span class="st ' + (p.offThisMonth === p.limit ? 'a' : 'w') + '">หยุดเดือนนี้ ' + p.offThisMonth + '/' + p.limit + '</span>' +
+        (v === 'OFF_PENDING' ? '<br><span class="st w" style="margin-left:0">ขอหยุดวันนี้ รออนุมัติ</span>' : '') +
+        '<select data-emp="' + esc(p.id) + '">' + opts + '</select></div>';
+    }).join('');
+    Array.prototype.forEach.call($('rosterList').querySelectorAll('select'), function (sel, i) {
+      var v = r.people[i].plan[selDay];
+      sel.value = v === 'OFF_PENDING' ? 'OFF' : (v || '');
+      if (v && v !== 'OFF' && v !== 'OFF_PENDING' && sel.value !== v) {
+        var o = document.createElement('option'); o.value = v; o.textContent = 'กะ ' + v.replace('-', ' ถึง '); sel.appendChild(o); sel.value = v;
+      }
+      sel.onchange = function () {
+        sel.disabled = true;
+        call({ action: 'rosterSet', empId: sel.getAttribute('data-emp'), date: d, value: sel.value }).then(function (res) {
+          sel.disabled = false;
+          if (!res) return;
+          show(res.message || '', res.ok ? 'ok' : 'err');
+          loadRoster();
+        });
+      };
+    });
+  }
+
+  $('wkPrev').onclick = function () { wkStart = addDays(wkStart, -7); selDay = 0; loadRoster(); };
+  $('wkNext').onclick = function () { wkStart = addDays(wkStart, 7); selDay = 0; loadRoster(); };
 
   function loadPending() {
     $('pendList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
