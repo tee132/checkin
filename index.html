@@ -45,6 +45,7 @@
   .st.w { background: #fffaeb; color: #b54708; }
   .st.a { background: #ecfdf3; color: #05603a; }
   .st.r { background: #fef3f2; color: #b42318; }
+  .st.g { background: #f2f4f7; color: #667085; }
   .empty { color: #98a2b3; font-size: 14px; text-align: center; padding: 18px 0; }
   .foot { text-align: center; color: #98a2b3; font-size: 12px; margin-top: 14px; }
 </style>
@@ -260,6 +261,9 @@
         else if (d.status === 'ขาด') { tag = 'ขาดงาน'; cls = 'r'; }
         else if (d.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'w'; }
         else if (d.status === 'หยุด' || d.status === 'ลา') { tag = d.leaveType || d.status; cls = 'w'; }
+        else if (['ยังไม่เริ่มใช้ระบบ', 'ไม่มีกะ', 'ยังไม่ได้ลงเวลา', 'ไม่มีการลงเวลา'].indexOf(d.status) >= 0) {
+          tag = d.status === 'ไม่มีกะ' ? 'วันหยุดประจำ / ไม่มีกะ' : d.status; cls = d.status === 'ไม่มีการลงเวลา' ? 'r' : 'g';
+        }
         else { tag = 'ตรงเวลา'; cls = 'a'; }
         var times = d.inT ? 'เข้า ' + d.inT + (d.outT ? ' · ออก ' + d.outT : ' · ยังไม่ลงเวลาออก') : '';
         return '<div class="item"><b>' + dayLabel(d.date) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
