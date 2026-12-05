@@ -193,6 +193,19 @@
   /** POST as text/plain so the browser sends no preflight request. */
   function call(payload) {
     payload.idToken = liff.getIDToken();
+    if (!payload.idToken) {
+      // LINE sometimes drops the token while the page sits open: reload once to get a fresh one
+      try {
+        if (!sessionStorage.getItem('tokReload')) {
+          sessionStorage.setItem('tokReload', '1');
+          show('กำลังเชื่อมต่อ LINE ใหม่...', 'info');
+          location.reload();
+          return new Promise(function () {});
+        }
+      } catch (e) { /* storage blocked: fall through */ }
+      return Promise.resolve({ ok: false, message: 'LINE ไม่ส่งข้อมูลยืนยันตัวตน กรุณาปิดหน้านี้ (X มุมขวาบน) แล้วเปิดลิงก์ใหม่' });
+    }
+    try { sessionStorage.removeItem('tokReload'); } catch (e) { /* ignore */ }
     return fetch(API_URL, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
       .then(function (r) { return r.json(); })
       .then(function (res) {
