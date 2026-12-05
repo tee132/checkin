@@ -264,7 +264,8 @@
         else if (['ยังไม่เริ่มใช้ระบบ', 'ไม่มีกะ', 'ยังไม่ได้ลงเวลา', 'ไม่มีการลงเวลา'].indexOf(d.status) >= 0) {
           tag = d.status === 'ไม่มีกะ' ? 'วันหยุดประจำ / ไม่มีกะ' : d.status; cls = d.status === 'ไม่มีการลงเวลา' ? 'r' : 'g';
         }
-        else { tag = 'ตรงเวลา'; cls = 'a'; }
+        else if (d.status === 'ปกติ') { tag = 'ตรงเวลา'; cls = 'a'; }
+        else { tag = d.status || ''; cls = 'g'; }
         var times = d.inT ? 'เข้า ' + d.inT + (d.outT ? ' · ออก ' + d.outT : ' · ยังไม่ลงเวลาออก') : '';
         return '<div class="item"><b>' + dayLabel(d.date) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
           (times ? '<br>' + times : '') + (d.shift ? '<br>กะ ' + esc(d.shift) : '') + '</div>';
