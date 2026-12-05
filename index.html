@@ -50,6 +50,17 @@
   .days { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
   .days button { flex: 0 0 auto; padding: 8px 10px; border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; font-size: 13px; line-height: 1.3; }
   .days button.on { background: #1f3864; color: #fff; border-color: #1f3864; }
+  .gridwrap { overflow-x: auto; margin-top: 10px; }
+  table.wk { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  table.wk th, table.wk td { border: 1px solid #e4e7ec; padding: 6px 4px; text-align: center; white-space: nowrap; }
+  table.wk th { background: #f2f4f7; font-weight: 600; line-height: 1.25; }
+  table.wk td.nm { text-align: left; padding-left: 8px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+  table.wk td.c { cursor: pointer; }
+  table.wk td.off { background: #fff4e5; color: #b54708; }
+  table.wk td.pend { background: #fffaeb; color: #b54708; font-style: italic; }
+  table.wk td.none { color: #98a2b3; }
+  table.wk .sel { outline: 2px solid #1f3864; outline-offset: -2px; }
+  .legend { font-size: 12px; color: #475467; margin-top: 6px; line-height: 1.6; }
   .item select { margin-top: 8px; padding: 9px; font-size: 15px; }
   .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #475467; }
   .nav button { border: 1px solid #d0d5dd; background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 14px; }
@@ -123,6 +134,9 @@
 
     <div id="histBox" class="hide">
       <div id="histOff" class="quota"></div>
+      <div class="sec">กะของฉัน 7 วันข้างหน้า</div>
+      <div id="histNext" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <div class="sec">ลงเวลาย้อนหลัง 7 วัน</div>
       <div id="histList" class="list"><div class="empty">กำลังโหลด...</div></div>
     </div>
 
@@ -132,6 +146,9 @@
       <div id="todayList" class="list"><div class="empty">กำลังโหลด...</div></div>
       <div class="sec">จัดกะ</div>
       <div class="nav"><button type="button" id="wkPrev">‹ ก่อนหน้า</button><span id="wkLabel"></span><button type="button" id="wkNext">ถัดไป ›</button></div>
+      <div class="gridwrap" id="wkGrid"></div>
+      <div class="legend" id="wkLegend"></div>
+      <div class="sec">แก้กะรายวัน (แตะช่องในตาราง หรือเลือกวันด้านล่าง)</div>
       <div id="dayStrip" class="days"></div>
       <div id="shiftCount" class="quota" style="margin-top:10px"></div>
       <div id="rosterList" class="list"></div>
@@ -152,8 +169,8 @@
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
   // ---- fill these two in before deploying ----
-  var LIFF_ID = '2013002799-hRe7uKEx';
-  var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
+  var LIFF_ID = 'PUT_LIFF_ID_HERE';
+  var API_URL = 'PUT_APPS_SCRIPT_EXEC_URL_HERE';
   // -------------------------------------------
 
   var $ = function (id) { return document.getElementById(id); };
@@ -267,11 +284,49 @@
     return DOW[dt.getUTCDay()] + ' ' + dt.getUTCDate() + '/' + (dt.getUTCMonth() + 1);
   }
 
+  /* short Thai name for a shift: ช เช้า, ส สาย, ป ปิดร้าน, ผจ ผู้จัดการ (08:00 ถึง 17:00) */
+  function shiftKind(s) {
+    var a = s.split('-'), st = a[0] || '', en = a[1] || '';
+    if (st === '08:00' && en === '17:00') return 'ผจ';
+    if (en >= '19:00') return 'ป';
+    if (st < '07:00') return 'ช';
+    return 'ส';
+  }
+  function shiftAbbr(list) {
+    var by = {}, out = {};
+    list.slice().sort().forEach(function (s) { var k = shiftKind(s); (by[k] = by[k] || []).push(s); });
+    Object.keys(by).forEach(function (k) {
+      by[k].forEach(function (s, i) { out[s] = by[k].length > 1 ? k + (i + 1) : k; });
+    });
+    return out;
+  }
+  var KIND_NAME = { 'ช': 'เช้า', 'ส': 'สาย', 'ป': 'ปิดร้าน', 'ผจ': 'ผู้จัดการ' };
+  function shiftName(s, abbr) {
+    var k = (abbr && abbr[s]) || shiftKind(s);
+    return (KIND_NAME[k.replace(/\d+$/, '')] || '') + (/\d$/.test(k) ? ' ' + k.slice(-1) : '');
+  }
+
+  function renderUpcoming(r) {
+    var list = r.upcoming || [];
+    if (!list.length) { $('histNext').innerHTML = '<div class="empty">ยังไม่มีข้อมูลกะ</div>'; return; }
+    var abbr = shiftAbbr(r.shifts || []);
+    $('histNext').innerHTML = list.map(function (u, i) {
+      var tag, cls, sub = '';
+      if (u.plan === 'OFF') { tag = 'วันหยุด'; cls = 'w'; }
+      else if (u.plan === 'OFF_PENDING') { tag = 'ขอหยุด รออนุมัติ'; cls = 'w'; }
+      else if (u.plan) { tag = 'กะ' + shiftName(u.plan, abbr) + ' ' + u.plan.replace('-', ' ถึง '); cls = 'a'; }
+      else { tag = 'ยังไม่ได้จัดกะ'; cls = 'g'; sub = 'ระบบจะดูกะจากเวลาที่สแกนเข้างาน'; }
+      return '<div class="item"><b>' + (i === 0 ? 'วันนี้ ' : '') + dayLabel(u.date) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
+        (sub ? '<br><small>' + sub + '</small>' : '') + '</div>';
+    }).join('');
+  }
+
   function loadHistory() {
     $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
     call({ action: 'history' }).then(function (r) {
       if (!r) return;
-      if (!r.ok) { $('histList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      if (!r.ok) { $('histList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; $('histNext').innerHTML = ''; return; }
+      renderUpcoming(r);
       var o = r.dayOff || {};
       var used = (o.approved || 0) + (o.pending || 0);
       $('histOff').innerHTML = '<span>วันหยุดเดือนนี้ ' + used + ' จาก ' + o.required + ' วัน' +
@@ -409,10 +464,54 @@
         return '<button type="button" data-i="' + i + '" class="' + (i === selDay ? 'on' : '') + '">' + dayLabel(d).replace(' ', '<br>') + '</button>';
       }).join('');
       Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (b) {
-        b.onclick = function () { selDay = Number(b.getAttribute('data-i')); loadRosterDay(); 
+        b.onclick = function () { selDay = Number(b.getAttribute('data-i')); renderWeekGrid(); loadRosterDay(); 
           Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); }); };
       });
+      renderWeekGrid();
       loadRosterDay();
+    });
+  }
+
+  function renderWeekGrid() {
+    var r = roster, abbr = shiftAbbr(r.shifts || []);
+    r.people.forEach(function (p) { p.plan.forEach(function (v) {
+      if (v && v.indexOf('-') > 0 && !abbr[v]) abbr[v] = shiftKind(v) + '*';
+    }); });
+    var head = '<tr><th>ชื่อ</th>' + r.days.map(function (d, i) {
+      return '<th class="' + (i === selDay ? 'sel' : '') + '">' + dayLabel(d).replace(' ', '<br>') + '</th>';
+    }).join('') + '</tr>';
+    var body = r.people.map(function (p, pi) {
+      return '<tr><td class="nm">' + esc(p.name) + '</td>' + p.plan.map(function (v, i) {
+        var t, c;
+        if (v === 'OFF') { t = 'หยุด'; c = 'off'; }
+        else if (v === 'OFF_PENDING') { t = 'รอ'; c = 'pend'; }
+        else if (v) { t = abbr[v] || v; c = ''; }
+        else { t = '·'; c = 'none'; }
+        return '<td class="c ' + c + (i === selDay ? ' sel' : '') + '" data-i="' + i + '">' + esc(t) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    // how many people on each shift per day, so gaps show at a glance
+    var foot = '<tr><td class="nm"><b>เข้างาน</b></td>' + r.days.map(function (d, i) {
+      var n = r.people.filter(function (p) { var v = p.plan[i]; return v && v !== 'OFF' && v !== 'OFF_PENDING'; }).length;
+      var off = r.people.filter(function (p) { return p.plan[i] === 'OFF'; }).length;
+      return '<td' + (i === selDay ? ' class="sel"' : '') + '><b>' + n + '</b>' + (off ? '<br><small>หยุด ' + off + '</small>' : '') + '</td>';
+    }).join('') + '</tr>';
+    $('wkGrid').innerHTML = r.people.length
+      ? '<table class="wk">' + head + body + foot + '</table>'
+      : '<div class="empty">ยังไม่มีพนักงานในสาขานี้</div>';
+    var seen = {};
+    $('wkLegend').innerHTML = Object.keys(abbr).sort().map(function (s) {
+      if (seen[abbr[s]]) return ''; seen[abbr[s]] = 1;
+      return '<b>' + esc(abbr[s]) + '</b> ' + s.replace('-', ' ถึง ');
+    }).filter(Boolean).join(' · ') + ' · <b>หยุด</b> วันหยุด · <b>รอ</b> ขอหยุดรออนุมัติ · <b>·</b> ยังไม่ได้จัด';
+    Array.prototype.forEach.call($('wkGrid').querySelectorAll('td.c'), function (td) {
+      td.onclick = function () {
+        selDay = Number(td.getAttribute('data-i'));
+        Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (x) {
+          x.classList.toggle('on', Number(x.getAttribute('data-i')) === selDay); });
+        renderWeekGrid(); loadRosterDay();
+        $('dayStrip').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
     });
   }
 
