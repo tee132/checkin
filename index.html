@@ -633,6 +633,10 @@
     call({ action: 'link', branchId: branchId, empId: empId, pin: pin, consent: true }).then(function (r) {
       busy(false); show(r.message, r.ok ? 'ok' : 'err');
       if (r.ok) { hide('linkBox'); $('pin').value = ''; }
+      // approved at once: load the normal screen without making them reopen the link
+      if (r.ok && r.status === 'ACTIVE') {
+        call({ action: 'whoami', branchId: branchId }).then(function (w) { render(w); show(r.message, 'ok'); });
+      }
     }).catch(function (e) { busy(false); show('ลงทะเบียนไม่สำเร็จ: ' + e.message, 'err'); });
   };
 
