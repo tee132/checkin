@@ -33,7 +33,13 @@
   .grow { flex: 1; min-width: 0; }
   .nm { font-weight: 600; font-size: 14px; }
   .mt { font-size: 12px; color: #667085; margin-top: 2px; }
-  .call { text-decoration: none; background: #ecfdf3; color: #067647; border-radius: 999px; padding: 7px 12px; font-size: 13px; white-space: nowrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; display: inline-block; }
+  .c-green { background: #12b76a; } .c-yellow { background: #f79009; } .c-red { background: #f04438; } .c-grey { background: #d0d5dd; }
+  .sig { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; font-size: 13px; }
+  .sig .dot { margin-top: 3px; } .sig b { display: block; font-size: 13px; }
+  .steps { display: flex; gap: 4px; margin-top: 6px; } .steps i { flex: 1; height: 6px; border-radius: 999px; background: #e4e7ec; display: block; } .steps i.on { background: #12b76a; }
+  .cols { display: flex; align-items: flex-end; gap: 4px; height: 70px; margin-top: 8px; } .cols div { flex: 1; text-align: center; font-size: 9px; color: #98a2b3; }
+  .cols i { display: block; border-radius: 4px 4px 0 0; margin-bottom: 3px; }
   .tag { font-size: 11px; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
   .t-red { background: #fef3f2; color: #b42318; } .t-amb { background: #fffaeb; color: #b54708; } .t-gry { background: #f2f4f7; color: #475467; } .t-grn { background: #ecfdf3; color: #067647; }
   .bar { height: 8px; border-radius: 999px; background: #f2f4f7; overflow: hidden; display: flex; margin-top: 6px; }
@@ -78,14 +84,13 @@
 <script>
   var LIFF_ID = '2013002799-hRe7uKEx';
   var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
-  var D = null, TAB = 'today', ARM = null, BUSY = false;
+  var D = null, TAB = 'mgr', OPEN = null, ARM = null, BUSY = false;
   var COL = { in: '#12b76a', done: '#98a2b3', late: '#f79009', abs: '#f04438', noapp: '#7a5af8', up: '#e4e7ec' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
   function toast(t) { var el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, 2500); }
   function thDate(s) { var m = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']; var p = String(s).split('-'); return p.length < 3 ? s : Number(p[2]) + ' ' + m[Number(p[1])]; }
-  function call(phone) { return phone ? '<a class="call" href="tel:' + esc(phone.replace(/\D/g, '')) + '">📞 โทร</a>' : ''; }
 
   function api(payload) {
     payload.idToken = liff.getIDToken();
@@ -109,64 +114,41 @@
   }
 
   function render() {
-    var pending = D.todo.leave.length + D.todo.adj.length;
+    var pending = D.todo.leave.length + D.todo.adj.length, S = D.score;
     $('when').textContent = 'คุณ' + D.me + ' · ' + thDate(D.today) + ' · ' + D.at + ' น.';
-    $('tabs').innerHTML = [['today', 'วันนี้'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['people', 'พนักงาน']]
+    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['rollout', 'ขยายระบบ']]
       .map(function (t) { return '<button class="' + (TAB === t[0] ? 'on' : '') + '" onclick="TAB=\'' + t[0] + '\';ARM=null;render();scrollTo(0,0)">' + t[1] + '</button>'; }).join('');
-    $('app').innerHTML = TAB === 'today' ? today() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : people();
+    if (TAB !== 'approve' && !S) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน (Scorecard.gs) แท็บนี้จึงยังไม่มีข้อมูล</div>'; return; }
+    $('app').innerHTML = TAB === 'mgr' ? mgr() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : rollout();
   }
 
-  /* ---------- วันนี้ ---------- */
-  function ring(v, total, label) {
-    var p = total ? v / total : 0, r = 46, c = 2 * Math.PI * r;
-    return '<svg class="ring" viewBox="0 0 108 108"><circle cx="54" cy="54" r="' + r + '" fill="none" stroke="#f2f4f7" stroke-width="10"/>' +
-      '<circle cx="54" cy="54" r="' + r + '" fill="none" stroke="#12b76a" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (c * p) + ' ' + c + '" transform="rotate(-90 54 54)"/>' +
-      '<text x="54" y="52" text-anchor="middle" font-size="22" font-weight="700" fill="#101828">' + v + '/' + total + '</text>' +
-      '<text x="54" y="70" text-anchor="middle" font-size="10" fill="#667085">' + label + '</text></svg>';
-  }
-  function today() {
-    var T = D.T, came = T.present + T.done, h = '';
-    h += '<div class="box"><div class="hero">' + ring(came, T.scheduled, 'มาทำงานแล้ว') + '<div class="stats">' +
-      '<div class="stat s-red"><b>' + T.absent + '</b><span>ขาด / ยังไม่มา</span></div>' +
-      '<div class="stat s-amb"><b>' + T.late + '</b><span>มาสาย</span></div>' +
-      '<div class="stat s-blu"><b>' + T.present + '</b><span>อยู่ในร้านตอนนี้</span></div>' +
-      '<div class="stat s-gry"><b>' + T.leave + '</b><span>หยุด / ลา</span></div></div></div>' +
-      (T.noApp ? '<div class="note">🟣 อีก ' + T.noApp + ' คนมีกะแต่ยังไม่ได้ใช้แอปลงเวลา (ยังไม่ผูก LINE) จึงไม่นับเป็นขาด</div>' : '') + '</div>';
-
-    var abs = [], late = [], forgot = [];
-    D.branches.forEach(function (b) {
-      b.absent.forEach(function (x) { abs.push({ x: x, b: b.name }); });
-      b.late.forEach(function (x) { late.push({ x: x, b: b.name }); });
-      b.forgotOut.forEach(function (n) { forgot.push({ n: n, b: b.name }); });
-    });
-    h += '<div class="box"><div class="h">🔴 ต้องตามตัวตอนนี้ <small>' + abs.length + ' คน</small></div>' +
-      (abs.length ? abs.map(function (a) { return '<div class="row"><div class="grow"><div class="nm">' + esc(a.x.name) + '</div><div class="mt">' + esc(a.b) + ' · กะ ' + esc(a.x.shift) + '</div></div>' + call(a.x.phone) + '</div>'; }).join('') : '<div class="empty">ทุกคนที่มีกะมาครบ 👍</div>') + '</div>';
-    if (late.length) h += '<div class="box"><div class="h">🟠 มาสายวันนี้ <small>' + late.length + ' คน</small></div>' +
-      late.sort(function (a, b) { return b.x.min - a.x.min; }).map(function (a) { return '<div class="row"><div class="grow"><div class="nm">' + esc(a.x.name) + '</div><div class="mt">' + esc(a.b) + ' · เข้า ' + esc(a.x.at) + '</div></div><span class="tag t-amb">สาย ' + a.x.min + ' นาที</span></div>'; }).join('') + '</div>';
-    if (forgot.length) h += '<div class="box"><div class="h">⚪ เมื่อวานลืมลงเวลาออก <small>กระทบชั่วโมงทำงาน</small></div>' +
-      forgot.map(function (a) { return '<div class="row"><div class="grow"><div class="nm">' + esc(a.n) + '</div><div class="mt">' + esc(a.b) + '</div></div><span class="tag t-gry">ให้ขอแก้เวลา</span></div>'; }).join('') + '</div>';
-
-    h += '<div class="box"><div class="h">🏪 กำลังคนรายสาขา</div><div class="legend">' +
-      [['in', 'อยู่ร้าน'], ['done', 'เลิกงานแล้ว'], ['late', 'สาย'], ['abs', 'ขาด'], ['noapp', 'ไม่ใช้แอป'], ['up', 'ยังไม่ถึงกะ']].map(function (l) { return '<span><i style="background:' + COL[l[0]] + '"></i>' + l[1] + '</span>'; }).join('') + '</div>' +
-      D.branches.slice().sort(function (a, b) { return (b.absent.length + b.noApp.length) - (a.absent.length + a.noApp.length); }).map(branchRow).join('') + '</div>';
+  /* ---------- ผู้จัดการ ---------- */
+  var CTH = { green: 'ดี', yellow: 'ต้องดู', red: 'ต้องแก้', grey: 'ยังไม่มีข้อมูล' };
+  function mgr() {
+    var S = D.score, c = S.count, h = '';
+    h += '<div class="box"><div class="h">ผู้จัดการดูแลทีมเองได้ไหม <small>' + S.rules.scored.join(', ') + ' · ' + S.rules.window + ' วันล่าสุด</small></div><div class="grid2" style="grid-template-columns:repeat(3,1fr)">' +
+      '<div class="kpi"><b style="color:#067647">' + c.green + '</b><span>🟢 ดี</span></div>' +
+      '<div class="kpi"><b style="color:#dc6803">' + c.yellow + '</b><span>🟡 ต้องดู</span></div>' +
+      '<div class="kpi"><b style="color:#d92d20">' + c.red + '</b><span>🔴 ต้องแก้</span></div></div>' +
+      '<div class="note">สีรวม = สัญญาณที่แย่ที่สุดใน 4 ข้อ: ทีมใช้แอป · ทีมลงเวลาเข้า-ออก · ทีมตรงเวลา · ผู้จัดการตอบคำขอใน 24 ชม. และตั้งตารางกะ แตะแถวเพื่อดูเหตุผล</div></div>';
+    h += '<div class="box">' + S.managers.map(function (x) {
+      var open = OPEN === x.id;
+      return '<div class="row" style="display:block;cursor:pointer" onclick="OPEN=OPEN===\'' + esc(x.id) + '\'?null:\'' + esc(x.id) + '\';render()">' +
+        '<div style="display:flex;align-items:center;gap:10px"><span class="dot c-' + x.color + '"></span><div class="grow"><div class="nm">' + esc(x.manager) + ' <span class="mt">' + esc(x.branch) + '</span></div>' +
+        '<div class="mt">' + x.signals.map(function (g) { return '<span class="dot c-' + g.c + '" style="width:8px;height:8px;margin-right:2px"></span>'; }).join('') +
+        ' ' + CTH[x.color] + (x.thin ? ' · ข้อมูลน้อย' : '') + '</div></div><span class="mt">' + (open ? '▲' : '▼') + '</span></div>' +
+        (open ? '<div style="margin:8px 0 2px 22px">' + x.signals.map(function (g) { return '<div class="sig"><span class="dot c-' + g.c + '"></span><div><b>' + esc(g.k) + '</b><span class="mt">' + esc(g.t) + '</span></div></div>'; }).join('') +
+          (x.misses.length ? '<div class="mt" style="margin-top:6px;line-height:1.6">เรื่องล่าสุด: ' + x.misses.map(function (m) { return thDate(m.d) + ' ' + esc(m.who.split(' ')[0]) + ' ' + esc(m.what); }).join(' · ') + '</div>' : '') + '</div>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+    var t = S.rules.th;
+    h += '<div class="box"><div class="h">เกณฑ์สี <small>เจ้าของยืนยัน 8 ธ.ค. · ใช้ทบทวน ยังไม่ผูกเงินเดือน</small></div><div class="note" style="margin-top:0">' +
+      '🟢 ผูก LINE ' + t.linked[0] + '% · 🟡 ≥' + t.linked[1] + '%<br>' +
+      '🟢 มาตามกะ ≥' + t.attend[0] + '% และไม่ลงเวลาออก ≤' + t.forgot[0] + '% · 🟡 ≥' + t.attend[1] + '% / ≤' + t.forgot[1] + '%<br>' +
+      '🟢 ตรงเวลา ≥' + t.ontime[0] + '% · 🟡 ≥' + t.ontime[1] + '% (สายเกิน ' + S.rules.grace + ' นาที)<br>' +
+      '🟢 ตารางกะล่วงหน้า ≥' + t.roster[0] + ' วัน และไม่มีคำขอค้างเกิน ' + t.req[0] + ' ชม. · 🟡 ' + t.roster[1] + ' วัน / ' + t.req[1] + ' ชม.<br>' +
+      'ไม่นับเจ้าของ วันแรกที่เริ่มใช้ระบบ และคนที่ยังไม่ผูก LINE (นับเป็น "ยังไม่ใช้แอป" ไม่ใช่ "ขาด")</div></div>';
     return h;
-  }
-  function branchRow(b) {
-    var tot = Math.max(1, b.scheduled), lateN = b.late.length;
-    var seg = [[Math.max(0, b.present - lateN), COL.in], [b.done, COL.done], [lateN, COL.late], [b.absent.length, COL.abs], [b.noApp.length, COL.noapp], [b.upcoming, COL.up]];
-    var tags = '';
-    if (b.absent.length) tags += '<span class="tag t-red">ขาด ' + b.absent.length + '</span> ';
-    if (b.noApp.length) tags += '<span class="tag" style="background:#f4f3ff;color:#5925dc">ไม่ใช้แอป ' + b.noApp.length + '</span> ';
-    if (lateN) tags += '<span class="tag t-amb">สาย ' + lateN + '</span> ';
-    var names = [];
-    if (b.absent.length) names.push('ขาด: ' + b.absent.map(function (x) { return esc(x.name); }).join(', '));
-    if (b.noApp.length) names.push('ไม่ใช้แอป: ' + b.noApp.map(function (x) { return esc(x.name); }).join(', '));
-    if (b.leave.length) names.push('หยุด/ลา: ' + b.leave.map(esc).join(', '));
-    return '<details class="row" style="display:block"><summary><div style="display:flex;justify-content:space-between;align-items:center"><div class="nm">' + esc(b.name) +
-      '</div><div class="mt">มา ' + (b.present + b.done) + '/' + b.scheduled + ' คน</div></div>' +
-      '<div class="bar">' + seg.map(function (x) { return x[0] ? '<i style="width:' + (100 * x[0] / tot) + '%;background:' + x[1] + '"></i>' : ''; }).join('') + '</div>' +
-      (tags ? '<div style="margin-top:6px">' + tags + '</div>' : '') + '</summary>' +
-      '<div class="mt" style="margin-top:6px;line-height:1.6">' + (names.join('<br>') || 'ไม่มีเรื่องต้องดู') + '</div></details>';
   }
 
   /* ---------- รออนุมัติ ---------- */
@@ -215,53 +197,46 @@
     }).catch(function () { BUSY = false; toast('บันทึกไม่สำเร็จ ลองใหม่'); load(); });
   }
 
-  /* ---------- เดือนนี้ ---------- */
+  /* ---------- เดือนนี้ (เฉพาะหน่วยที่ให้คะแนนแล้ว) ---------- */
   function pct(v) { return v == null ? '–' : v + '%'; }
   function month() {
-    var M = D.M, h = '';
-    h += '<div class="box"><div class="h">📊 ' + thDate(D.month + '-01').split(' ')[1] + ' ถึงวันนี้ <small>นับจากวันที่แต่ละคนเริ่มใช้ระบบ</small></div><div class="grid2">' +
-      '<div class="kpi"><b style="color:#067647">' + pct(M.rate) + '</b><span>มาทำงาน</span></div>' +
+    var M = D.score.month, h = '';
+    h += '<div class="box"><div class="h">📊 ' + thDate(D.month + '-01').split(' ')[1] + ' ถึงวันนี้ <small>' + D.score.rules.scored.join(', ') + ' เท่านั้น</small></div><div class="grid2">' +
+      '<div class="kpi"><b style="color:#067647">' + pct(M.rate) + '</b><span>มาตามกะ</span></div>' +
       '<div class="kpi"><b style="color:#1570ef">' + pct(M.ontime) + '</b><span>ตรงเวลา</span></div>' +
       '<div class="kpi"><b style="color:#dc6803">' + M.late + '</b><span>ครั้งที่สาย</span></div>' +
-      '<div class="kpi"><b style="color:#d92d20">' + M.absent + '</b><span>วันขาด</span></div></div>' +
-      '<div class="note">สายรวม ' + M.lateMin + ' นาที · ลืมลงเวลาออก ' + M.forgot + ' ครั้ง</div></div>';
-
-    h += '<div class="box"><div class="h">🙋 คนที่ควรคุยด้วย <small>ขาด / สายซ้ำ / ลืมลงเวลาออกซ้ำ</small></div>' +
-      (D.watch.length ? D.watch.map(function (w) {
-        var t = '';
-        if (w.absent) t += '<span class="tag t-red">ขาด ' + w.absent + '</span> ';
-        if (w.late) t += '<span class="tag t-amb">สาย ' + w.late + ' ครั้ง (' + w.lateMin + ' นาที)</span> ';
-        if (w.forgot) t += '<span class="tag t-gry">ลืมออก ' + w.forgot + '</span>';
-        return '<div class="row"><div class="grow"><div class="nm">' + esc(w.name) + ' <span class="mt">' + esc(w.branch) + '</span></div><div style="margin-top:4px">' + t + '</div></div>' + call(w.phone) + '</div>';
-      }).join('') : '<div class="empty">ยังไม่มีใครน่าห่วง 👍</div>') + '</div>';
-
-    var rank = D.branches.filter(function (b) { return b.m.worked; }).sort(function (a, b) { return (b.m.ontime || 0) - (a.m.ontime || 0); });
-    h += '<div class="box"><div class="h">🏆 ตรงเวลารายสาขา</div>' + rank.map(function (b) {
-      var v = b.m.ontime || 0, col = v >= 90 ? '#12b76a' : v >= 75 ? '#f79009' : '#f04438';
-      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="nm">' + esc(b.name) + '</span><span class="mt">ตรงเวลา ' + pct(b.m.ontime) + ' · มา ' + pct(b.m.rate) + '</span></div>' +
+      '<div class="kpi"><b style="color:#d92d20">' + M.absent + '</b><span>กะที่ขาด</span></div></div>' +
+      '<div class="note">ไม่ลงเวลาออก ' + M.forgot + ' ครั้ง</div></div>';
+    if (M.trend.length) {
+      h += '<div class="box"><div class="h">📈 รายวัน <small>สูง = มาตามกะ % · สีเขียว = ตรงเวลา</small></div><div class="cols">' + M.trend.map(function (x) {
+        var a = x.attend || 0, o = Math.round(a * (x.ontime || 0) / 100);
+        return '<div><i style="height:' + (0.6 * (a - o)) + 'px;background:#fedf89;border-radius:4px 4px 0 0;margin:0"></i><i style="height:' + (0.6 * o) + 'px;background:#12b76a;border-radius:0"></i>' + Number(x.d.slice(8)) + '</div>';
+      }).join('') + '</div></div>';
+    }
+    h += '<div class="box"><div class="h">🏆 รายสาขา <small>ตรงเวลา · มาตามกะ</small></div>' + (M.branches.length ? M.branches.map(function (b) {
+      var v = b.ontime || 0, col = v >= 90 ? '#12b76a' : v >= 75 ? '#f79009' : '#f04438';
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="nm">' + esc(b.manager) + ' <span class="mt">' + esc(b.name) + '</span></span><span class="mt">' + pct(b.ontime) + ' · ' + pct(b.attend) + '</span></div>' +
         '<div class="bar"><i style="width:' + v + '%;background:' + col + '"></i></div></div>';
-    }).join('') + '</div>';
-
-    var o = D.off;
-    h += '<div class="box"><div class="h">🗓 วันหยุด ' + D.quota + ' วัน/เดือน <small>เหลืออีก ' + D.daysLeft + ' วันในเดือน</small></div>' +
-      '<div class="bar" style="height:12px"><i style="width:' + (100 * o.full / o.total) + '%;background:#12b76a"></i><i style="width:' + (100 * o.over / o.total) + '%;background:#f04438"></i></div>' +
-      '<div class="legend" style="margin-top:6px"><span><i style="background:#12b76a"></i>จัดครบ ' + o.full + ' คน</span><span><i style="background:#e4e7ec"></i>ยังจัดไม่ครบ ' + o.short + ' คน</span><span><i style="background:#f04438"></i>เกินโควตา ' + o.over + ' คน</span></div>' +
-      (D.todo.overQuota.length ? D.todo.overQuota.map(function (x) { return '<div class="row"><div class="grow"><div class="nm">' + esc(x.name) + '</div><div class="mt">' + esc(x.branch) + '</div></div><span class="tag t-red">' + x.days + ' วัน</span></div>'; }).join('') : '') + '</div>';
+    }).join('') : '<div class="empty">ยังไม่มีข้อมูล</div>') + '</div>';
     return h;
   }
 
-  /* ---------- พนักงาน ---------- */
-  function people() {
-    var T = D.T, h = '';
-    h += '<div class="box"><div class="h">👥 พนักงานทั้งหมด <small>' + T.staff + ' คน</small></div>' +
-      '<div class="bar" style="height:12px"><i style="width:' + (100 * T.linked / Math.max(1, T.staff)) + '%;background:#12b76a"></i></div>' +
-      '<div class="mt" style="margin-top:6px">ใช้แอปลงเวลาแล้ว ' + T.linked + '/' + T.staff + ' คน (' + Math.round(100 * T.linked / Math.max(1, T.staff)) + '%)</div>' +
-      D.branches.map(function (b) { return '<div class="row"><div class="grow nm">' + esc(b.name) + '</div><span class="mt">' + b.staff + ' คน</span>' + (b.staff - b.linked ? '<span class="tag" style="background:#f4f3ff;color:#5925dc">ยังไม่ผูก ' + (b.staff - b.linked) + '</span>' : '<span class="tag t-grn">ครบ</span>') + '</div>'; }).join('') + '</div>';
-    var nl = D.todo.notLinked;
-    if (nl.length) h += '<div class="box"><div class="h">🟣 ยังไม่ผูก LINE <small>ให้สแกน QR สาขาแล้วใส่ PIN</small></div>' +
-      nl.map(function (x) { return '<div class="row"><div class="grow"><div class="nm">' + esc(x.name) + '</div><div class="mt">' + esc(x.branch) + ' · ' + esc(x.full) + '</div></div>' + call(x.phone) + '</div>'; }).join('') + '</div>';
-    if (D.joiners.length) h += '<div class="box"><div class="h">🌱 พนักงานใหม่เดือนนี้</div>' +
-      D.joiners.map(function (x) { return '<div class="row"><div class="grow"><div class="nm">' + esc(x.name) + '</div><div class="mt">' + esc(x.branch) + '</div></div><span class="tag t-grn">เริ่ม ' + thDate(x.start) + '</span></div>'; }).join('') + '</div>';
+  /* ---------- ขยายระบบ ---------- */
+  function rollout() {
+    var S = D.score, st = S.rules.steps, h = '';
+    h += '<div class="box"><div class="h">ขยายระบบไปทุกหน่วย <small>ยังไม่ให้คะแนน จนกว่าจะผ่านครบ</small></div><div class="note" style="margin-top:0">' +
+      st.map(function (x, i) { return (i + 1) + '. ' + x; }).join(' → ') + '<br>ลงทะเบียน = มีพนักงานในระบบและตั้งผู้จัดการแล้ว · ลงเวลาดี 2 สัปดาห์ = มาตามกะ ≥90% ลืมออก ≤10%</div></div>';
+    S.rollout.forEach(function (u) {
+      var open = OPEN === 'U_' + u.key;
+      h += '<div class="box" style="cursor:pointer" onclick="OPEN=OPEN===\'U_' + u.key + '\'?null:\'U_' + u.key + '\';render()"><div class="h">' + esc(u.name) +
+        ' <small>' + (u.scored ? '✅ ให้คะแนนแล้ว' : 'ขั้น ' + Math.min(u.step + 1, 5) + '/5 · ' + esc(st[Math.min(u.step, 4)])) + '</small></div>' +
+        '<div class="steps">' + st.map(function (x, i) { return '<i class="' + (i < u.step ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+        '<div class="mt" style="margin-top:6px">' + u.branches.length + ' จุด · ผูก LINE ' + u.linked + '/' + u.staff + ' คน · ผ่านครบ ' + u.done + ' จุด ' + (open ? '▲' : '▼') + '</div>' +
+        (open ? u.branches.map(function (b) {
+          return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="nm">' + esc(b.name) + '</span><span class="mt">ขั้น ' + Math.min(b.step + 1, 5) + '/5</span></div>' +
+            '<div class="steps">' + st.map(function (x, i) { return '<i class="' + (i < b.step ? 'on' : '') + '"></i>'; }).join('') + '</div><div class="mt" style="margin-top:4px">' + esc(b.why) + '</div></div>';
+        }).join('') : '') + '</div>';
+    });
     return h;
   }
 
