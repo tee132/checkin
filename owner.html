@@ -65,6 +65,30 @@
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #101828; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; display: none; z-index: 9; }
   details summary { cursor: pointer; list-style: none; }
   details summary::-webkit-details-marker { display: none; }
+  .t-hero { background: linear-gradient(135deg,#101828,#1d2939); color: #fff; border-radius: 20px; padding: 18px; margin-top: 12px; }
+  .t-hero .big { font-size: 44px; font-weight: 800; line-height: 1; } .t-hero .lbl { font-size: 13px; color: #d0d5dd; margin-top: 4px; }
+  .t-hero .kp { display: flex; gap: 18px; margin-top: 14px; } .t-hero .kp b { font-size: 18px; display: block; } .t-hero .kp span { font-size: 11px; color: #98a2b3; }
+  .stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin-top: 14px; background: #344054; } .stack i { display: block; height: 100%; }
+  .lg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: #d0d5dd; } .lg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .box .lg { color: #475467; }
+  .alerts { display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding-bottom: 2px; }
+  .alert { flex: 0 0 auto; background: #fff; border-radius: 14px; padding: 10px 12px; border-left: 4px solid #f79009; font-size: 12px; color: #475467; max-width: 220px; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
+  .alert b { display: block; font-size: 18px; color: #101828; } .alert.r { border-color: #f04438; } .alert.b { border-color: #1570ef; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chip { background: #f2f4f7; border-radius: 999px; padding: 5px 10px; font-size: 12px; color: #344054; } .chip b { margin-left: 4px; color: #101828; }
+  .stn { background: #fff; border-radius: 16px; margin-top: 10px; box-shadow: 0 1px 2px rgba(16,24,40,.06); overflow: hidden; }
+  .stn > summary { padding: 14px; display: flex; gap: 12px; align-items: center; }
+  .stn .num { width: 46px; height: 46px; border-radius: 14px; background: #f2f4f7; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .stn .num b { font-size: 17px; line-height: 1; } .stn .num span { font-size: 10px; color: #667085; }
+  .stn .chev { color: #98a2b3; transition: transform .2s; } .stn[open] .chev { transform: rotate(90deg); }
+  .mini { display: flex; height: 5px; border-radius: 999px; overflow: hidden; margin-top: 6px; background: #f2f4f7; } .mini i { display: block; }
+  .shopc { margin: 0 14px 12px; border: 1px solid #eaecf0; border-radius: 14px; padding: 10px 12px; }
+  .shopc .sh { display: flex; align-items: center; gap: 8px; } .shopc .sh .nm { flex: 1; }
+  .ub { width: 8px; height: 28px; border-radius: 4px; flex: 0 0 auto; }
+  .av { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .p { width: 64px; text-align: center; font-size: 11px; color: #344054; }
+  .p .c { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 3px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: #fff; position: relative; }
+  .p .c.off { opacity: .45; } .p .c em { position: absolute; right: -3px; bottom: -3px; font-style: normal; font-size: 12px; }
+  .p small { display: block; color: #98a2b3; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -116,10 +140,58 @@
   function render() {
     var pending = D.todo.leave.length + D.todo.adj.length, S = D.score;
     $('when').textContent = 'คุณ' + D.me + ' · ' + thDate(D.today) + ' · ' + D.at + ' น.';
-    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['rollout', 'ขยายระบบ']]
+    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['rollout', 'ขยายระบบ'], ['team', 'สรุปทีม']]
       .map(function (t) { return '<button class="' + (TAB === t[0] ? 'on' : '') + '" onclick="TAB=\'' + t[0] + '\';ARM=null;render();scrollTo(0,0)">' + t[1] + '</button>'; }).join('');
     if (TAB !== 'approve' && !S) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน (Scorecard.gs) แท็บนี้จึงยังไม่มีข้อมูล</div>'; return; }
-    $('app').innerHTML = TAB === 'mgr' ? mgr() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : rollout();
+    if (TAB === 'team' && !S.org) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บสรุปทีมจึงยังไม่มีข้อมูล</div>'; return; }
+    $('app').innerHTML = TAB === 'mgr' ? mgr() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : TAB === 'team' ? team() : rollout();
+  }
+
+
+  /* ---------- สรุปทีม: org chart + headcount ---------- */
+  var UC = { HQ: '#101828', OFC: '#7a5af8', AMZ: '#12b76a', FOOD: '#f79009', TECH: '#1570ef' };
+  function team() {
+    var O = D.score.org, h = '', shops = 0, linked = 0, noStn = [], unl = 0;
+    O.stations.forEach(function (S) { shops += S.shops.length; linked += S.linked; unl += S.staff - S.linked; if (S.hasOffice && !S.stationMgr.length) noStn.push(S.name); });
+    var tot = O.total || 1, l1 = O.tenure.filter(function (x) { return /ต่ำกว่า|1-3/.test(x.k); }).reduce(function (a, x) { return a + x.n; }, 0);
+    var stack = function (list, colorOf, labelOf, cls) {
+      var sum = list.reduce(function (a, x) { return a + x.n; }, 0) || 1;
+      return '<div class="' + (cls || 'stack') + '">' + list.filter(function (x) { return x.n; }).map(function (x) { return '<i style="width:' + (x.n * 100 / sum) + '%;background:' + colorOf(x) + '"></i>'; }).join('') + '</div>' +
+        (labelOf ? '<div class="lg">' + list.filter(function (x) { return x.n; }).map(function (x) { return '<span><i style="background:' + colorOf(x) + '"></i>' + esc(labelOf(x)) + ' ' + x.n + '</span>'; }).join('') + '</div>' : '');
+    };
+    h += '<div class="t-hero"><div class="big">' + O.total + '</div><div class="lbl">พนักงานในระบบ · ไม่รวมเจ้าของ ไม่รวมน้ำมันและ 7-11</div>' +
+      '<div class="kp"><div><b>' + O.stations.length + '</b><span>สถานี</span></div><div><b>' + shops + '</b><span>ร้าน/หน่วย</span></div><div><b>' + Math.round(linked * 100 / tot) + '%</b><span>ผูก LINE</span></div><div><b>' + Math.round(l1 * 100 / tot) + '%</b><span>อายุงาน &lt; 3 ปี</span></div></div>' +
+      stack(O.byUnit, function (x) { return UC[x.unit] || '#98a2b3'; }, function (x) { return x.name; }) + '</div>';
+    var al = [];
+    if (noStn.length) al.push('<div class="alert r"><b>' + noStn.length + ' สถานี</b>ยังไม่มีผู้จัดการปั๊ม: ' + esc(noStn.join(', ')) + '</div>');
+    if (O.noMgr.length) al.push('<div class="alert r"><b>' + O.noMgr.length + ' หน่วย</b>ไม่มีผู้จัดการ เจ้าของดูแลเอง</div>');
+    if (unl) al.push('<div class="alert"><b>' + unl + ' คน</b>ยังไม่ผูก LINE</div>');
+    var emptyShops = 0; O.stations.forEach(function (S) { S.shops.forEach(function (b) { if (!b.staff.length) emptyShops++; }); });
+    if (emptyShops) al.push('<div class="alert b"><b>' + emptyShops + ' ร้าน</b>ยังไม่มีพนักงานลงทะเบียน</div>');
+    if (al.length) h += '<div class="alerts">' + al.join('') + '</div>';
+    h += '<div class="box"><div class="h">ตำแหน่ง <small>ตามที่พนักงานกรอกฟอร์ม</small></div><div class="chips">' +
+      O.byPos.map(function (x) { return '<span class="chip">' + esc(x.pos) + '<b>' + x.n + '</b></span>'; }).join('') + '</div>' +
+      '<div class="h" style="margin-top:14px">อายุงาน</div>' + stack(O.tenure, function (x) { return { 'ไม่ระบุ': '#d0d5dd', 'ต่ำกว่า 1 ปี': '#fec84b', '1-3 ปี': '#f79009', '3-10 ปี': '#2e90fa', '10 ปีขึ้นไป': '#1849a9' }[x.k]; }, function (x) { return x.k; }, 'stack" style="background:#f2f4f7') + '</div>';
+    h += '<div class="h" style="margin:18px 2px 0">ผังองค์กร <small>แตะสถานีเพื่อดูทีม</small></div>';
+    O.stations.forEach(function (S) {
+      var byU = {}; S.shops.forEach(function (b) { byU[b.unit] = (byU[b.unit] || 0) + b.staff.length; });
+      var mini = Object.keys(byU).map(function (u) { return { unit: u, n: byU[u] }; });
+      h += '<details class="stn"><summary><div class="num"><b>' + S.staff + '</b><span>คน</span></div><div class="grow"><div class="nm">' + esc(S.name) + '</div>' +
+        '<div class="mt">' + (S.stationMgr.length ? 'ผู้จัดการปั๊ม ' + esc(S.stationMgr.join(', ')) : S.hasOffice ? '<span style="color:#b42318">ยังไม่มีผู้จัดการปั๊ม</span>' : S.shops.some(function (b) { return b.unit === 'HQ'; }) ? 'สำนักงานใหญ่ · เจ้าของดูแล' : 'ร้านเดี่ยว ไม่มีปั๊ม') + ' · ' + S.shops.length + ' หน่วย' + (S.staff - S.linked ? ' · ยังไม่ผูก ' + (S.staff - S.linked) : '') + '</div>' +
+        stack(mini, function (x) { return UC[x.unit] || '#98a2b3'; }, null, 'mini') + '</div><span class="chev">›</span></summary>';
+      S.shops.forEach(function (b) {
+        h += '<div class="shopc"><div class="sh"><span class="ub" style="background:' + (UC[b.unit] || '#98a2b3') + '"></span><div class="nm">' + esc(b.name) +
+          '<div class="mt">' + esc(b.unitName) + ' · ผู้จัดการ ' + (b.managers.length ? esc(b.managers.join(', ')) : 'เจ้าของ') + '</div></div><span class="tag ' + (b.staff.length ? 't-gry' : 't-amb') + '">' + b.staff.length + ' คน</span></div>';
+        if (b.staff.length) h += '<div class="av">' + b.staff.map(function (p) {
+          var n = p.nick || p.name; return '<div class="p"><div class="c' + (p.linked ? '' : ' off') + '" style="background:' + (UC[b.unit] || '#667085') + '">' + esc(n.slice(0, 2)) + (p.isMgr ? '<em>⭐</em>' : '') + '</div>' +
+            esc(n) + '<small>' + esc(p.pos || '–') + '</small><small>' + (p.years == null ? '–' : p.years + ' ปี') + '</small></div>';
+        }).join('') + '</div>';
+        h += '</div>';
+      });
+      h += '</details>';
+    });
+    h += '<div class="note">⭐ ผู้จัดการ · วงจาง = ยังไม่ผูก LINE · ตำแหน่งและอายุงานมาจากฟอร์มพนักงาน</div>';
+    return h;
   }
 
   /* ---------- ผู้จัดการ ---------- */
