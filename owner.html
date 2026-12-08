@@ -88,6 +88,10 @@
   .p { width: 64px; text-align: center; font-size: 11px; color: #344054; }
   .p .c { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 3px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: #fff; position: relative; }
   .p .c.off { opacity: .45; } .p .c em { position: absolute; right: -3px; bottom: -3px; font-style: normal; font-size: 12px; }
+  .rt { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 11px; margin-top: 8px; table-layout: fixed; }
+  .rt th { font-weight: 600; color: #667085; font-size: 10px; padding: 2px 0; }
+  .rt td { text-align: center; border-radius: 6px; padding: 4px 0; line-height: 1.2; }
+  .rt td.n { text-align: left; font-weight: 600; color: #344054; background: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 64px; }
   .p small { display: block; color: #98a2b3; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
@@ -140,11 +144,12 @@
   function render() {
     var pending = D.todo.leave.length + D.todo.adj.length, S = D.score;
     $('when').textContent = 'คุณ' + D.me + ' · ' + thDate(D.today) + ' · ' + D.at + ' น.';
-    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['rollout', 'ขยายระบบ'], ['team', 'สรุปทีม']]
+    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['shift', 'ตารางกะ'], ['rollout', 'ขยายระบบ'], ['team', 'สรุปทีม']]
       .map(function (t) { return '<button class="' + (TAB === t[0] ? 'on' : '') + '" onclick="TAB=\'' + t[0] + '\';ARM=null;render();scrollTo(0,0)">' + t[1] + '</button>'; }).join('');
-    if (TAB !== 'approve' && !S) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน (Scorecard.gs) แท็บนี้จึงยังไม่มีข้อมูล</div>'; return; }
+    if (TAB === 'shift' && !D.roster) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บตารางกะจึงยังไม่มีข้อมูล</div>'; return; }
+    if (TAB !== 'approve' && TAB !== 'shift' && !S) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน (Scorecard.gs) แท็บนี้จึงยังไม่มีข้อมูล</div>'; return; }
     if (TAB === 'team' && !S.org) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บสรุปทีมจึงยังไม่มีข้อมูล</div>'; return; }
-    $('app').innerHTML = TAB === 'mgr' ? mgr() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : TAB === 'team' ? team() : rollout();
+    $('app').innerHTML = TAB === 'mgr' ? mgr() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : TAB === 'team' ? team() : TAB === 'shift' ? shifts() : rollout();
   }
 
 
@@ -194,6 +199,35 @@
     return h;
   }
 
+  /* ---------- ตารางกะ: ดูอย่างเดียว ---------- */
+  function shifts() {
+    var R = D.roster, h = '', all = 0, set = 0;
+    var list = R.branches.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'th'); });
+    list.forEach(function (b) { if (!b.fixed) b.staff.forEach(function (p) { p.cells.forEach(function (c) { all++; if (c) set++; }); }); });
+    h += '<div class="box"><div class="h">ตารางกะ 7 วัน <small>' + thDate(R.days[0].d) + ' ถึง ' + thDate(R.days[6].d) + ' · ดูอย่างเดียว</small></div>' +
+      '<div class="grid2" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><b>' + list.length + '</b><span>หน่วย</span></div>' +
+      '<div class="kpi"><b style="color:#067647">' + (all ? Math.round(set * 100 / all) : 0) + '%</b><span>ช่องที่จัดแล้ว</span></div>' +
+      '<div class="kpi"><b style="color:#d92d20">' + list.filter(function (b) { return !b.fixed && !b.staff.some(function (p) { return p.cells.some(Boolean); }); }).length + '</b><span>หน่วยที่ยังไม่จัดเลย</span></div></div>' +
+      '<div class="lg" style="margin-top:10px"><span><i style="background:#d1fadf"></i>มีกะ</span><span><i style="background:#e4e7ec"></i>หยุด</span><span><i style="background:#fef0c7"></i>ลา</span><span><i style="background:#fff;border:1px solid #d0d5dd"></i>ยังไม่จัด</span></div></div>';
+    var cell = function (c) {
+      if (!c) return '<td style="color:#d0d5dd;border:1px dashed #eaecf0">–</td>';
+      if (c === 'หยุด') return '<td style="background:#e4e7ec;color:#475467">หยุด</td>';
+      if (c === 'ลา') return '<td style="background:#fef0c7;color:#b54708">ลา</td>';
+      var t = String(c).split('-');
+      return '<td style="background:#d1fadf;color:#05603a">' + esc(t[0]) + (t[1] ? '<br><span style="opacity:.7">' + esc(t[1]) + '</span>' : '') + '</td>';
+    };
+    list.forEach(function (b) {
+      var n = 0, f = 0; b.staff.forEach(function (p) { p.cells.forEach(function (c) { n++; if (c) f++; }); });
+      var pc = n ? Math.round(f * 100 / n) : 0;
+      h += '<details class="stn"><summary><div class="grow"><div class="nm">' + esc(b.name) + '</div><div class="mt">' + b.staff.length + ' คน · ' +
+        (b.fixed ? 'เวลาคงที่ ' + esc(b.hours) + ' ไม่ต้องจัดกะ' : 'จัดแล้ว ' + f + '/' + n + ' ช่อง') + '</div></div>' +
+        (b.fixed ? '<span class="tag t-gry">คงที่</span>' : '<span class="tag ' + (pc >= 100 ? 't-grn' : pc >= 50 ? 't-amb' : 't-red') + '">' + pc + '%</span>') + '<span class="chev">›</span></summary>' +
+        '<div style="padding:0 10px 12px;overflow-x:auto"><table class="rt"><tr><th class="n"></th>' + R.days.map(function (x) { return '<th>' + x.wd + '<br>' + Number(x.d.slice(8)) + '</th>'; }).join('') + '</tr>' +
+        b.staff.map(function (p) { return '<tr><td class="n">' + esc(p.name) + '</td>' + p.cells.map(function (c) { return !c && b.fixed ? '<td style="background:#f9fafb;color:#98a2b3">ปกติ</td>' : cell(c); }).join('') + '</tr>'; }).join('') + '</table></div></details>';
+    });
+    return h;
+  }
+
   /* ---------- ผู้จัดการ ---------- */
   var CTH = { green: 'ดี', yellow: 'ต้องดู', red: 'ต้องแก้', grey: 'ยังไม่มีข้อมูล' };
   function mgr() {
@@ -231,7 +265,7 @@
   }
   function approve() {
     var L = D.todo.leave, A = D.todo.adj, h = '';
-    if (!L.length && !A.length) return '<div class="box"><div class="empty">ไม่มีรายการรออนุมัติ ✅</div></div>';
+    if (!L.length && !A.length) return '<div class="box"><div class="empty">ไม่มีรายการรออนุมัติ ✅</div></div>' + doneList();
     var all = L.map(function (x) { return { kind: 'leave', id: x.id }; }).concat(A.map(function (x) { return { kind: 'adj', id: x.id }; }));
     h += '<div class="box"><div class="h">รออนุมัติทั้งหมด <small>' + all.length + ' รายการ</small></div>' +
       '<button class="all' + (ARM === 'ALL' ? ' arm' : '') + '" onclick="arm(\'ALL\')">' + (ARM === 'ALL' ? 'แตะอีกครั้งเพื่อยืนยัน อนุมัติ ' + all.length + ' รายการ' : '✓ อนุมัติทั้งหมด') + '</button>' +
@@ -247,7 +281,19 @@
       return '<div class="req" id="r_' + esc(x.id) + '"><div class="nm">' + esc(x.who.name) + ' <span class="mt">' + esc(x.who.branch) + '</span></div>' +
         '<div class="mt">ขอลงเวลา' + x.type + ' ' + esc(x.at) + '</div><div class="mt">เหตุผล: ' + esc(x.reason || '-') + '</div>' + btns('adj', x.id) + '</div>';
     }).join('') + '</div>';
-    return h;
+    return h + doneList();
+  }
+  function doneList() {
+    var X = D.todo.done || [];
+    if (!X.length) return '';
+    return '<div class="box"><div class="h">📋 ตัดสินแล้ว 7 วันล่าสุด <small>' + X.length + ' รายการ · ไม่รวมวันหยุดจากตารางกะ</small></div>' + X.map(function (x) {
+      var what = x.kind === 'leave' ? '🗓 ' + esc(x.type) + ' ' + thDate(x.from) + (x.to !== x.from ? ' ถึง ' + thDate(x.to) : '') + ' (' + x.days + ' วัน)'
+        : '⏱ แก้เวลา' + x.type + ' ' + thDate(String(x.time).slice(0, 10)) + ' ' + String(x.time).slice(11, 16);
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span class="nm">' + esc(x.who ? x.who.name : '') + ' <span class="mt">' + esc(x.who ? x.who.branch : '') + '</span></span>' +
+        '<span class="tag ' + (x.st === 'อนุมัติ' ? 't-grn' : 't-red') + '">' + esc(x.st) + '</span></div>' +
+        '<div class="mt">' + what + (x.reason ? ' · ' + esc(x.reason) : '') + '</div>' +
+        '<div class="mt">โดย ' + esc(x.by || '-') + ' · ' + thDate(String(x.at).slice(0, 10)) + ' ' + String(x.at).slice(11, 16) + ' น.</div></div>';
+    }).join('') + '</div>';
   }
   function btns(kind, id) {
     return '<div class="btns"><button class="no" onclick="decide([{kind:\'' + kind + '\',id:\'' + esc(id) + '\'}],\'ไม่อนุมัติ\')">ไม่อนุมัติ</button>' +
