@@ -74,6 +74,12 @@
   .foot { text-align: center; color: #98a2b3; font-size: 12px; margin-top: 14px; }
 .item button.rm{flex:none;font-weight:400;float:right;margin-left:8px;border:1px solid #d0d5dd;background:#fff;color:#b42318;border-radius:8px;padding:2px 8px;font-size:12px}
 .st.p{float:right;background:#fff4e5;color:#b54708}
+.lockbar{background:#f2f4f7;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.lockbar b{color:#1f3864}.lockbar .go{margin-top:8px;padding:12px;font-size:16px}
+table.wk td.chg{background:#fef0c7;color:#b54708;font-weight:700}
+table.wk th.lk{color:#1f3864}
+#chgBox{background:#fffaeb;border:1px solid #fedf89;border-radius:12px;padding:12px;margin-top:10px}
+#chgBox input{width:100%;margin-top:8px}
 #rmSheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.2);padding:16px;z-index:50}
 #rmSheet h3{margin:0 0 4px;font-size:17px}#rmSheet .why label{display:block;padding:10px;border:1px solid #e4e7ec;border-radius:10px;margin:6px 0}
 #rmSheet .why input{width:auto;padding:0}
@@ -169,10 +175,15 @@
       <div class="nav"><button type="button" id="wkPrev">‹ ก่อนหน้า</button><span id="wkLabel"></span><button type="button" id="wkNext">ถัดไป ›</button></div>
       <div class="gridwrap" id="wkGrid"></div>
       <div class="legend" id="wkLegend"></div>
+      <div id="wkLock" class="lockbar hide"></div>
       <div class="sec">แก้กะรายวัน (แตะช่องในตาราง หรือเลือกวันด้านล่าง)</div>
       <div id="dayStrip" class="days"></div>
       <div id="shiftCount" class="quota" style="margin-top:10px"></div>
       <div id="rosterList" class="list"></div>
+      <div id="chgBox" class="hide"><b>ขอเปลี่ยนกะ (สัปดาห์ล็อกแล้ว)</b><div id="chgList"></div>
+        <input id="chgWhy" placeholder="เหตุผล เช่น น้องป่วย สลับกะกับ..." maxlength="200">
+        <button class="go" id="chgGo" type="button">ส่งให้เจ้าของอนุมัติ</button>
+        <button class="go alt" id="chgClear" type="button">ล้างรายการ</button></div>
     </div>
 
     <div id="approveBox" class="hide">
@@ -466,6 +477,8 @@
   /* ---------- manager: team today and shifts ---------- */
 
   var teamBranch = '', wkStart = '', selDay = 0, roster = null;
+  function monOf(d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return addDays(d, -((w + 6) % 7)); }
+  var chg = {};   // 'empId|date' -> new value, waiting to be sent to the owner (locked week)
   function addDays(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
 
   function loadTeam() {
@@ -478,7 +491,7 @@
       if ((r.branches || []).length > 1 && !sel.options.length) {
         r.branches.forEach(function (b) { var o = document.createElement('option'); o.value = b.id; o.textContent = b.name; sel.appendChild(o); });
         sel.value = teamBranch; open_('teamBranch');
-        sel.onchange = function () { teamBranch = sel.value; loadTeam(); };
+        sel.onchange = function () { teamBranch = sel.value; chg = {}; renderChg(); loadTeam(); };
       }
       $('todayList').innerHTML = !(r.people || []).length ? '<div class="empty">ยังไม่มีพนักงานในสาขานี้</div>' :
         r.people.map(function (p) {
@@ -500,7 +513,7 @@
         b.onclick = function () { openRemove(b.getAttribute('data-id'), b.getAttribute('data-name')); };
       });
       if (!rmLoaded[teamBranch]) { rmLoaded[teamBranch] = 1; loadRemove(); }
-      if (!wkStart) wkStart = r.date;
+      if (!wkStart) wkStart = monOf(r.date);
       loadRoster();
     });
   }
@@ -548,8 +561,53 @@
       });
       renderWeekGrid();
       loadRosterDay();
+      renderLock();
     });
   }
+
+  function lk() { return (roster && roster.lock && roster.lock.on) ? roster.lock : null; }
+  function renderLock() {
+    var L = lk();
+    if (!L) { hide('wkLock'); return; }
+    var w = (L.weeks || [])[0];
+    if (!w) { hide('wkLock'); return; }
+    var dl = String(L.deadline || 'SAT 12:00').replace('SAT', 'วันเสาร์').replace('FRI', 'วันศุกร์').replace('THU', 'วันพฤหัส').replace('SUN', 'วันอาทิตย์');
+    var h;
+    if (w.status === 'อนุมัติแล้ว') h = '🔒 <b>เจ้าของอนุมัติแล้ว</b> สัปดาห์นี้ล็อก จะเปลี่ยนกะต้องส่งคำขอให้เจ้าของอนุมัติ';
+    else if (w.status === 'ล็อกอัตโนมัติ') h = '🔒 <b>สัปดาห์นี้ล็อกแล้ว</b> จะเปลี่ยนกะต้องส่งคำขอให้เจ้าของอนุมัติ';
+    else if (w.status === 'รออนุมัติ') h = '⏳ <b>ส่งแล้ว รอเจ้าของอนุมัติ</b> ระหว่างนี้แก้ไม่ได้<button class="go alt" id="wkBack" type="button">ดึงกลับมาแก้</button>';
+    else h = '📝 <b>ยังไม่ได้ส่ง</b> จัดให้ครบแล้วส่งให้เจ้าของอนุมัติ ภายใน' + esc(dl) + ' ก่อนสัปดาห์เริ่ม' + (w.canSend ? '<button class="go" id="wkSend" type="button">ส่งให้เจ้าของอนุมัติ</button>' : '');
+    $('wkLock').innerHTML = h; open_('wkLock');
+    if ($('wkSend')) $('wkSend').onclick = function () {
+      $('wkSend').disabled = true;
+      call({ action: 'rosterWeekSubmit', branchId: teamBranch, weekStart: w.mon }).then(function (r) { if (!r) return; show(r.message || '', r.ok ? 'ok' : 'err'); loadRoster(); });
+    };
+    if ($('wkBack')) $('wkBack').onclick = function () {
+      $('wkBack').disabled = true;
+      call({ action: 'rosterWeekWithdraw', branchId: teamBranch, weekStart: w.mon }).then(function (r) { if (!r) return; show(r.message || '', r.ok ? 'ok' : 'err'); loadRoster(); });
+    };
+  }
+  function renderChg() {
+    var keys = Object.keys(chg);
+    if (!keys.length) { hide('chgBox'); return; }
+    var names = {}; (roster.people || []).forEach(function (p) { names[p.id] = p.name; });
+    $('chgList').innerHTML = keys.map(function (k) {
+      var a = k.split('|'), v = chg[k];
+      return '<div>• ' + esc(names[a[0]] || a[0]) + ' ' + esc(dayLabel(a[1])) + ' → ' + esc(v === 'OFF' ? 'หยุด' : (v ? 'กะ ' + v : 'ไม่ระบุ')) + '</div>';
+    }).join('');
+    open_('chgBox');
+  }
+  $('chgClear').onclick = function () { chg = {}; renderChg(); renderWeekGrid(); loadRosterDay(); };
+  $('chgGo').onclick = function () {
+    var list = Object.keys(chg).map(function (k) { var a = k.split('|'); return { empId: a[0], date: a[1], value: chg[k] }; });
+    $('chgGo').disabled = true;
+    call({ action: 'rosterChangeAsk', changes: list, reason: $('chgWhy').value }).then(function (r) {
+      $('chgGo').disabled = false;
+      if (!r) return;
+      show(r.message || '', r.ok ? 'ok' : 'err');
+      if (r.ok) { chg = {}; $('chgWhy').value = ''; renderChg(); loadRoster(); }
+    });
+  };
 
   function renderWeekGrid() {
     var r = roster, abbr = shiftAbbr(r.shifts || []);
@@ -557,7 +615,8 @@
       if (v && v.indexOf('-') > 0 && !abbr[v]) abbr[v] = shiftKind(v) + '*';
     }); });
     var head = '<tr><th>ชื่อ</th>' + r.days.map(function (d, i) {
-      return '<th class="' + (i === selDay ? 'sel' : '') + '">' + dayLabel(d).replace(' ', '<br>') + '</th>';
+      var ls = lk() ? lk().days[i] : '';
+      return '<th class="' + (i === selDay ? 'sel' : '') + (ls ? ' lk' : '') + '">' + (ls === 'locked' ? '🔒' : ls === 'waiting' ? '⏳' : '') + dayLabel(d).replace(' ', '<br>') + '</th>';
     }).join('') + '</tr>';
     var body = r.people.map(function (p, pi) {
       return '<tr><td class="nm">' + esc(p.name) + '</td>' + p.plan.map(function (v, i) {
@@ -566,6 +625,8 @@
         else if (v === 'OFF_PENDING') { t = 'รอ'; c = 'pend'; }
         else if (v) { t = abbr[v] || v; c = ''; }
         else { t = '·'; c = 'none'; }
+        var key = p.id + '|' + r.days[i], L = lk(), nv = chg[key] !== undefined ? chg[key] : (L && L.pend && L.pend[key] !== undefined ? L.pend[key] : undefined);
+        if (nv !== undefined) { t = '→' + (nv === 'OFF' ? 'หยุด' : (nv ? (abbr[nv] || nv) : '·')); c = 'chg'; }
         return '<td class="c ' + c + (i === selDay ? ' sel' : '') + '" data-i="' + i + '">' + esc(t) + '</td>';
       }).join('') + '</tr>';
     }).join('');
@@ -618,6 +679,15 @@
       if (v && v !== 'OFF' && v !== 'OFF_PENDING' && sel.value !== v) {
         var o = document.createElement('option'); o.value = v; o.textContent = 'กะ ' + v.replace('-', ' ถึง '); sel.appendChild(o); sel.value = v;
       }
+      var ls = lk() ? lk().days[selDay] : '', key = r.people[i].id + '|' + d;
+      if (ls === 'waiting') sel.disabled = true;
+      if (lk() && lk().pend && lk().pend[key] !== undefined) sel.disabled = true;
+      if (chg[key] !== undefined) sel.value = chg[key];
+      if (ls === 'locked') { sel.onchange = function () {
+        var orig = v === 'OFF_PENDING' ? 'OFF' : (v || '');
+        if (sel.value === orig) delete chg[key]; else chg[key] = sel.value;
+        renderChg(); renderWeekGrid();
+      }; return; }
       sel.onchange = function () {
         sel.disabled = true;
         call({ action: 'rosterSet', empId: sel.getAttribute('data-emp'), date: d, value: sel.value }).then(function (res) {
@@ -630,8 +700,8 @@
     });
   }
 
-  $('wkPrev').onclick = function () { wkStart = addDays(wkStart, -7); selDay = 0; loadRoster(); };
-  $('wkNext').onclick = function () { wkStart = addDays(wkStart, 7); selDay = 0; loadRoster(); };
+  $('wkPrev').onclick = function () { wkStart = addDays(wkStart, -7); selDay = 0; chg = {}; renderChg(); loadRoster(); };
+  $('wkNext').onclick = function () { wkStart = addDays(wkStart, 7); selDay = 0; chg = {}; renderChg(); loadRoster(); };
 
   function loadPending() {
     $('pendList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
