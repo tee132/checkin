@@ -72,6 +72,12 @@
   .nav button { border: 1px solid #d0d5dd; background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 14px; }
   .empty { color: #98a2b3; font-size: 14px; text-align: center; padding: 18px 0; }
   .foot { text-align: center; color: #98a2b3; font-size: 12px; margin-top: 14px; }
+.item button.rm{flex:none;font-weight:400;float:right;margin-left:8px;border:1px solid #d0d5dd;background:#fff;color:#b42318;border-radius:8px;padding:2px 8px;font-size:12px}
+.st.p{float:right;background:#fff4e5;color:#b54708}
+#rmSheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.2);padding:16px;z-index:50}
+#rmSheet h3{margin:0 0 4px;font-size:17px}#rmSheet .why label{display:block;padding:10px;border:1px solid #e4e7ec;border-radius:10px;margin:6px 0}
+#rmSheet .why input{width:auto;padding:0}
+#rmSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
 </style>
 </head>
 <body>
@@ -146,6 +152,15 @@
       <div id="histList" class="list"><div class="empty">กำลังโหลด...</div></div>
     </div>
 
+    <div id="rmSheet" class="hide">
+      <h3>เอาชื่อออกจากทีม</h3>
+      <div><b id="rmName"></b></div>
+      <div class="hint">ชื่อจะยังอยู่และลงเวลาได้ จนกว่าเจ้าของจะอนุมัติ ไม่มีการลบข้อมูล</div>
+      <div class="why" id="rmWhy"></div>
+      <input id="rmNote" placeholder="หมายเหตุ (ถ้ามี)" maxlength="200">
+      <button class="go" id="rmGo" type="button">ส่งให้เจ้าของอนุมัติ</button>
+      <button class="go alt" id="rmCancel" type="button">ยกเลิก</button>
+    </div>
     <div id="teamBox" class="hide">
       <select id="teamBranch" class="hide"></select>
       <div class="sec">วันนี้</div>
@@ -476,13 +491,46 @@
           else if (p.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'a'; }
           else if (p.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
           else { tag = p.status === 'ปกติ' ? 'ตรงเวลา' : p.status; cls = 'a'; }
-          return '<div class="item"><b>' + esc(p.name) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
+          var rm = rmInfo.pending && rmInfo.pending[p.id] ? '<span class="st p">รอเจ้าของอนุมัติเอาออก</span>'
+            : (rmInfo.canAsk && p.id ? '<button type="button" class="rm" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ไม่ใช่พนักงาน</button>' : '');
+          return '<div class="item">' + rm + '<b>' + esc(p.name) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
             (p.inT ? '<br>เข้า ' + p.inT + (p.outT ? ' · ออก ' + p.outT : '') : '') + (p.shift ? '<br>กะ ' + esc(p.shift) : '') + '</div>';
         }).join('');
+      Array.prototype.forEach.call($('todayList').querySelectorAll('button.rm'), function (b) {
+        b.onclick = function () { openRemove(b.getAttribute('data-id'), b.getAttribute('data-name')); };
+      });
+      if (!rmLoaded[teamBranch]) { rmLoaded[teamBranch] = 1; loadRemove(); }
       if (!wkStart) wkStart = r.date;
       loadRoster();
     });
   }
+
+  /* ---------- manager: ask to remove a non-employee (owner approves in LINE) ---------- */
+  var rmInfo = {}, rmLoaded = {}, rmEmp = '';
+  function loadRemove() {
+    call({ action: 'removeList', branchId: teamBranch }).then(function (r) {
+      if (!r || !r.ok) return;
+      rmInfo = r; rmLoaded = {}; rmLoaded[teamBranch] = 1; loadTeam();
+    });
+  }
+  function openRemove(id, name) {
+    rmEmp = id; $('rmName').textContent = name; $('rmNote').value = '';
+    $('rmWhy').innerHTML = (rmInfo.reasons || []).map(function (t, i) {
+      return '<label><input type="radio" name="rmWhy" value="' + esc(t) + '"' + (i ? '' : ' checked') + '> ' + esc(t) + '</label>';
+    }).join('');
+    open_('rmSheet');
+  }
+  $('rmCancel').onclick = function () { hide('rmSheet'); };
+  $('rmGo').onclick = function () {
+    var w = document.querySelector('input[name=rmWhy]:checked');
+    $('rmGo').disabled = true;
+    call({ action: 'removeAsk', empId: rmEmp, reason: w ? w.value : '', note: $('rmNote').value }).then(function (r) {
+      $('rmGo').disabled = false;
+      if (!r) return;
+      hide('rmSheet'); show(r.message || '', r.ok ? 'ok' : 'err');
+      if (r.ok) loadRemove();
+    });
+  };
 
   function loadRoster() {
     $('rosterList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
