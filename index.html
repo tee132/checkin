@@ -312,6 +312,8 @@ table.wk th.lk{color:#1f3864}
       selfieRequired = r.selfieRequired !== false;
       $('selfieLabel').textContent = selfieRequired ? 'ถ่ายรูปนาฬิกาในร้าน (จำเป็น)' : 'ถ่ายรูปนาฬิกาในร้าน (ไม่บังคับ)';
       open_('tabs'); open_('punchBox');
+      // manager tabs at once from the last visit; leaveMine (slow) confirms below
+      try { if (localStorage.getItem('ci_mgr') === '1') { isManager = true; $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); } } catch (e) { /* storage blocked */ }
       loadLeave();
       return;
     }
@@ -430,7 +432,8 @@ table.wk th.lk{color:#1f3864}
     call({ action: 'leaveMine' }).then(function (r) {
       if (!r || !r.ok) return;
       isManager = !!r.isManager;
-      if (isManager) { $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); }
+      try { localStorage.setItem('ci_mgr', isManager ? '1' : '0'); } catch (e) { /* storage blocked */ }
+      $('tabApprove').classList.toggle('hide', !isManager); $('tabTeam').classList.toggle('hide', !isManager);
       var sel = $('lvType');
       if (!sel.options.length) {
         (r.types || []).forEach(function (t) {
