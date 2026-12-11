@@ -84,6 +84,7 @@ table.wk th.lk{color:#1f3864}
 #rmSheet h3{margin:0 0 4px;font-size:17px}#rmSheet .why label{display:block;padding:10px;border:1px solid #e4e7ec;border-radius:10px;margin:6px 0}
 #rmSheet .why input{width:auto;padding:0}
 #rmSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
+  .pinlink { display: block; margin: 8px 0 0 auto; background: none; border: 0; color: #1f3864; font-size: 14px; text-decoration: underline; padding: 4px 0; }
 </style>
 </head>
 <body>
@@ -115,6 +116,7 @@ table.wk th.lk{color:#1f3864}
       <select id="emp"><option value="">เลือกชื่อ</option></select>
       <label for="pin">รหัส PIN (ใช้ครั้งเดียวตอนลงทะเบียน)</label>
       <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+      <button type="button" class="pinlink" id="forgotPin">ลืม PIN? ขอตั้งใหม่</button>
       <div class="consent">
         บริษัทจะเก็บบัญชี LINE ตำแหน่ง GPS และรูปนาฬิกาที่สาขาตอนลงเวลา เพื่อใช้บันทึกเวลาทำงานและคำนวณค่าแรงเท่านั้น
         เก็บรูปไว้ไม่เกิน 90 วัน และคุณขอดูหรือขอลบข้อมูลของตัวเองได้ที่ฝ่ายบุคคล
@@ -156,6 +158,17 @@ table.wk th.lk{color:#1f3864}
       <div id="histNext" class="list"><div class="empty">กำลังโหลด...</div></div>
       <div class="sec">ลงเวลาย้อนหลัง 7 วัน</div>
       <div id="histList" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <button type="button" class="pinlink" id="forgotPin2">ลืม PIN? ขอตั้งใหม่ (ใช้กับแอปสต็อก)</button>
+    </div>
+
+    <div id="pinBox" class="hide">
+      <div class="sec">🔑 ตั้ง PIN ใหม่</div>
+      <div class="foot" style="text-align:left;margin-top:4px">HR อนุมัติแล้ว ตั้ง PIN ตัวเลข 4 หลักด้วยตัวเอง ไม่มีใครเห็น PIN นี้นอกจากคุณ ใช้ได้ทั้งแอปลงเวลาและแอปสต็อก</div>
+      <label for="pinNew">PIN ใหม่ 4 หลัก</label>
+      <input id="pinNew" type="password" inputmode="numeric" autocomplete="off" maxlength="4">
+      <label for="pinNew2">พิมพ์ PIN ใหม่อีกครั้ง</label>
+      <input id="pinNew2" type="password" inputmode="numeric" autocomplete="off" maxlength="4">
+      <button class="go alt" id="goPin" type="button">บันทึก PIN ใหม่</button>
     </div>
 
     <div id="rmSheet" class="hide">
@@ -223,7 +236,7 @@ table.wk th.lk{color:#1f3864}
   function show(text, kind) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; }
   function hide(id) { $(id).classList.add('hide'); }
   function open_(id) { $(id).classList.remove('hide'); }
-  function busy(on) { ['goPunch', 'goLink', 'goAdj', 'goLeave'].forEach(function (b) { if ($(b)) $(b).disabled = on; }); }
+  function busy(on) { ['goPunch', 'goLink', 'goAdj', 'goLeave', 'goPin', 'forgotPin', 'forgotPin2'].forEach(function (b) { if ($(b)) $(b).disabled = on; }); }
   function esc(t) { var d = document.createElement('div'); d.textContent = t === undefined || t === null ? '' : t; return d.innerHTML; }
   function today_() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
 
@@ -269,7 +282,7 @@ table.wk th.lk{color:#1f3864}
       // read the branch only after init: LINE adds its own parameters to the address
       branchId = new URLSearchParams(location.search).get('b') || '';
       if (!branchId) { $('branchName').textContent = ''; show('กรุณาสแกน QR ที่สาขาเพื่อเปิดหน้านี้', 'err'); return; }
-      return call({ action: 'whoami', branchId: branchId }).then(render);
+      return call({ action: 'whoami', branchId: branchId }).then(function (r) { render(r); checkPin(); });
     }).catch(function (e) {
       $('branchName').textContent = '';
       show('เชื่อมต่อ LINE ไม่สำเร็จ: ' + (e && e.message ? e.message : e), 'err');
@@ -791,6 +804,32 @@ table.wk th.lk{color:#1f3864}
         });
       }
     }).catch(function (e) { busy(false); show('ลงทะเบียนไม่สำเร็จ: ' + e.message, 'err'); });
+  };
+
+  /* ---------- PIN reset: request, HR approves in LINE, staff sets the new PIN ---------- */
+  function checkPin() {
+    call({ action: 'pinState' }).then(function (r) {
+      if (r && r.ok && r.approved) { open_('pinBox'); $('pinBox').scrollIntoView({ behavior: 'smooth' }); }
+    }).catch(function () {});
+  }
+  function askPin() {
+    var empId = $('emp') ? $('emp').value : '';
+    busy(true); show('กำลังส่งคำขอ...', 'info');
+    call({ action: 'pinRequest', branchId: branchId, empId: empId }).then(function (r) {
+      busy(false); show(r.message, r.ok ? 'ok' : 'err'); checkPin();
+    }).catch(function (e) { busy(false); show('ส่งไม่สำเร็จ: ' + e.message, 'err'); });
+  }
+  $('forgotPin').onclick = askPin;
+  $('forgotPin2').onclick = askPin;
+  $('goPin').onclick = function () {
+    var a = $('pinNew').value.trim(), b = $('pinNew2').value.trim();
+    if (!/^\d{4}$/.test(a)) { show('PIN ต้องเป็นตัวเลข 4 หลัก', 'err'); return; }
+    if (a !== b) { show('PIN สองช่องไม่ตรงกัน', 'err'); return; }
+    busy(true); show('กำลังบันทึก...', 'info');
+    call({ action: 'pinSet', pin: a }).then(function (r) {
+      busy(false); show(r.message, r.ok ? 'ok' : 'err');
+      if (r.ok) { $('pinNew').value = ''; $('pinNew2').value = ''; hide('pinBox'); }
+    }).catch(function (e) { busy(false); show('บันทึกไม่สำเร็จ: ' + e.message, 'err'); });
   };
 
   $('goAdj').onclick = function () {
