@@ -627,9 +627,10 @@ table.wk th.lk{color:#1f3864}
     if (!w) { hide('wkLock'); return; }
     var dl = String(L.deadline || 'SAT 12:00').replace('SAT', 'วันเสาร์').replace('FRI', 'วันศุกร์').replace('THU', 'วันพฤหัส').replace('SUN', 'วันอาทิตย์');
     var h;
-    if (w.status === 'อนุมัติแล้ว') h = '🔒 <b>เจ้าของอนุมัติแล้ว</b> สัปดาห์นี้ล็อก จะเปลี่ยนกะต้องส่งคำขออนุมัติ';
+    if (w.status === 'อนุมัติแล้ว' || w.status === 'ล็อกอัตโนมัติ') h = '🔒 <b>สัปดาห์นี้ล็อกแล้ว</b> จะเปลี่ยนกะ แก้ในช่องแล้วส่งขออนุมัติ' + (L.auto ? (L.station ? ' (ผู้จัดการปั๊มอนุมัติ)' : ' (บันทึกทันที เจ้าของดูได้)') : '');
     else if (w.status === 'ล็อกอัตโนมัติ') h = '🔒 <b>สัปดาห์นี้ล็อกแล้ว</b> จะเปลี่ยนกะต้องส่งคำขออนุมัติ';
     else if (w.status === 'รออนุมัติ') h = '⏳ <b>ส่งแล้ว รอเจ้าของอนุมัติ</b> ระหว่างนี้แก้ไม่ได้<button class="go alt" id="wkBack" type="button">ดึงกลับมาแก้</button>';
+    else if (L.auto) h = '📝 <b>ยังแก้ได้</b> ล็อกเอง ' + (w.lockAt ? esc(dayLabel(String(w.lockAt).slice(0, 10)) + ' ' + String(w.lockAt).slice(11)) + ' น.' : 'วันเสาร์ 12:00 น.') + ' จัดให้ครบก่อนเวลานั้น';
     else h = '📝 <b>ยังไม่ได้ส่ง</b> จัดให้ครบแล้วส่งให้เจ้าของอนุมัติ ภายใน' + esc(dl) + ' ก่อนสัปดาห์เริ่ม' + (w.canSend ? '<button class="go" id="wkSend" type="button">ส่งให้เจ้าของอนุมัติ</button>' : '');
     $('wkLock').innerHTML = h; open_('wkLock');
     if ($('wkSend')) $('wkSend').onclick = function () {
