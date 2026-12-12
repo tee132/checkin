@@ -264,7 +264,9 @@ table.wk th.lk{color:#1f3864}
   tick(); setInterval(tick, 1000);
 
   /** POST as text/plain so the browser sends no preflight request. */
+  var liffOk = false, liffWait = [];   // calls made before LINE login is ready wait here
   function call(payload) {
+    if (!liffOk) return new Promise(function (res) { liffWait.push(function () { res(call(payload)); }); });
     payload.idToken = liff.getIDToken();
     if (!payload.idToken) {
       // LINE sometimes drops the token while the page sits open: reload once to get a fresh one
@@ -293,8 +295,11 @@ table.wk th.lk{color:#1f3864}
   }
 
   function start() {
+    // manager tabs straight away from the last visit (before LINE login and whoami); whoami/leaveMine confirm later
+    try { if (localStorage.getItem('ci_mgr') === '1') { isManager = true; open_('tabs'); $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); } } catch (e) { /* storage blocked */ }
     liff.init({ liffId: LIFF_ID }).then(function () {
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      liffOk = true; liffWait.splice(0).forEach(function (f) { f(); });
       // read the branch only after init: LINE adds its own parameters to the address
       branchId = new URLSearchParams(location.search).get('b') || '';
       if (!branchId) { $('branchName').textContent = ''; show('กรุณาสแกน QR ที่สาขาเพื่อเปิดหน้านี้', 'err'); return; }
@@ -310,6 +315,7 @@ table.wk th.lk{color:#1f3864}
     if (!r.ok) { show(r.message || 'เกิดข้อผิดพลาด', 'err'); return; }
     $('branchName').textContent = r.branch ? r.branch.name : '';
     if (r.status === 'NEW') {
+      hide('tabs');
       $('who').textContent = 'ยังไม่ได้ผูก LINE กับพนักงาน';
       var sel = $('emp');
       (r.employees || []).forEach(function (e) {
