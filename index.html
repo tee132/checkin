@@ -201,7 +201,10 @@ table.wk th.lk{color:#1f3864}
       <div id="wkLock" class="lockbar hide"></div>
       <div id="shAddBox" class="hide"><button type="button" class="go alt" id="shAddOpen" style="margin-top:8px;padding:10px;font-size:15px">➕ เพิ่มกะใหม่ (เวลาเข้า-ออกแบบใหม่)</button>
         <div id="shAddForm" class="hide"><div class="nav"><input id="shStart" type="time" style="width:44%"> ถึง <input id="shEnd" type="time" style="width:44%"></div>
-        <button class="go alt" id="shAddGo" type="button">เพิ่มกะ</button></div></div>
+        <button class="go alt" id="shAddGo" type="button">เพิ่มกะ</button></div>
+        <button type="button" class="pinlink" id="shDelOpen">🗑 ลบกะที่ไม่ใช้แล้ว</button>
+        <div id="shDelForm" class="hide"><select id="shDelSel"></select>
+        <button class="go" id="shDelGo" type="button" style="background:#d92d20">ลบกะนี้</button></div></div>
       <div class="sec">แก้กะรายวัน (แตะช่องในตาราง หรือเลือกวันด้านล่าง)</div>
       <div id="dayStrip" class="days"></div>
       <div id="shiftCount" class="quota" style="margin-top:10px"></div>
@@ -761,6 +764,21 @@ table.wk th.lk{color:#1f3864}
   }
 
   $('shAddOpen').onclick = function () { $('shAddForm').classList.toggle('hide'); };
+  $('shDelOpen').onclick = function () {
+    $('shDelSel').innerHTML = '<option value="">เลือกกะที่จะลบ</option>' + (roster.shifts || []).map(function (s) { return '<option value="' + esc(s) + '">กะ ' + esc(s.replace('-', ' ถึง ')) + '</option>'; }).join('');
+    $('shDelForm').classList.toggle('hide');
+  };
+  $('shDelGo').onclick = function () {
+    var s = $('shDelSel').value;
+    if (!s) { show('กรุณาเลือกกะที่จะลบ', 'err'); return; }
+    $('shDelGo').disabled = true;
+    call({ action: 'rosterShiftDel', branchId: teamBranch, shift: s }).then(function (r) {
+      $('shDelGo').disabled = false;
+      if (!r) return;
+      show(r.message || '', r.ok ? 'ok' : 'err');
+      if (r.ok) { hide('shDelForm'); loadRoster(); }
+    });
+  };
   $('shAddGo').onclick = function () {
     var a = $('shStart').value, b = $('shEnd').value;
     if (!a || !b) { show('กรุณาเลือกเวลาเข้าและเวลาออก', 'err'); return; }
