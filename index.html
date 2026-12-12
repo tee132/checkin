@@ -184,10 +184,10 @@ table.wk th.lk{color:#1f3864}
     <div id="rmSheet" class="hide">
       <h3>เอาชื่อออกจากทีม</h3>
       <div><b id="rmName"></b></div>
-      <div class="hint">ชื่อจะยังอยู่และลงเวลาได้ จนกว่าเจ้าของจะอนุมัติ ไม่มีการลบข้อมูล</div>
+      <div class="hint">ชื่อจะยังอยู่และลงเวลาได้ จนกว่า HR จะอนุมัติ ไม่มีการลบข้อมูล</div>
       <div class="why" id="rmWhy"></div>
       <input id="rmNote" placeholder="หมายเหตุ (ถ้ามี)" maxlength="200">
-      <button class="go" id="rmGo" type="button">ส่งให้เจ้าของอนุมัติ</button>
+      <button class="go" id="rmGo" type="button">ส่งให้ HR อนุมัติ</button>
       <button class="go alt" id="rmCancel" type="button">ยกเลิก</button>
     </div>
     <div id="teamBox" class="hide">
@@ -560,7 +560,7 @@ table.wk th.lk{color:#1f3864}
           else if (p.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'a'; }
           else if (p.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
           else { tag = p.status === 'ปกติ' ? 'ตรงเวลา' : p.status; cls = 'a'; }
-          var rm = rmInfo.pending && rmInfo.pending[p.id] ? '<span class="st p">รอเจ้าของอนุมัติเอาออก</span>'
+          var rm = rmInfo.pending && rmInfo.pending[p.id] ? '<span class="st p">รอ HR อนุมัติเอาออก</span>'
             : (rmInfo.canAsk && p.id ? '<button type="button" class="rm" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ไม่ใช่พนักงาน</button>' : '');
           return '<div class="item">' + rm + '<b>' + esc(p.name) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
             (p.inT ? '<br>เข้า ' + p.inT + (p.outT ? ' · ออก ' + p.outT : '') : '') + (p.shift ? '<br>กะ ' + esc(p.shift) : '') + '</div>';
