@@ -159,6 +159,16 @@ table.wk th.lk{color:#1f3864}
       <div class="sec">ลงเวลาย้อนหลัง 7 วัน</div>
       <div id="histList" class="list"><div class="empty">กำลังโหลด...</div></div>
       <button type="button" class="pinlink" id="forgotPin2">ลืม PIN? ขอตั้งใหม่ (ใช้กับแอปสต็อก)</button>
+      <div id="apBox" class="hide">
+        <div class="sec">คำขอถึง HR (ผู้จัดการอนุมัติก่อน แล้ว HR)</div>
+        <select id="apKind"><option value="RESIGN">แจ้งลาออก</option><option value="BANK">ขอเปลี่ยนบัญชีรับเงินเดือน (Bookbank)</option></select>
+        <div id="apDateWrap"><label for="apDate">วันทำงานวันสุดท้าย</label><input id="apDate" type="date"></div>
+        <label for="apNote" id="apNoteLabel">เหตุผล</label>
+        <textarea id="apNote" placeholder="เขียนสั้นๆ"></textarea>
+        <div id="apBankHint" class="foot hide" style="text-align:left">ห้ามพิมพ์เลขบัญชีในแอป ส่งสำเนาสมุดบัญชีให้ HR โดยตรง HR จะแก้ในระบบเงินเดือนให้</div>
+        <button class="go alt" id="goAp" type="button">ส่งคำขอ</button>
+        <div id="apList" class="list"></div>
+      </div>
     </div>
 
     <div id="pinBox" class="hide">
@@ -344,7 +354,7 @@ table.wk th.lk{color:#1f3864}
       if (t[0] === 'tabApprove') { loadPending(); loadAdj(); }
       if (t[0] === 'tabTeam') loadTeam();
       if (t[0] === 'tabLeave') loadLeave();
-      if (t[0] === 'tabHist') loadHistory();
+      if (t[0] === 'tabHist') { loadHistory(); loadAp(); }
     };
   });
 
@@ -424,9 +434,36 @@ table.wk th.lk{color:#1f3864}
     });
   }
 
+  /* ---------- resign / Bookbank request: manager, then HR (Approvals.gs) ---------- */
+  function loadAp() {
+    call({ action: 'apMine' }).then(function (r) {
+      if (!r || !r.ok || !r.on) { hide('apBox'); return; }
+      open_('apBox');
+      $('apList').innerHTML = (r.requests || []).map(function (x) {
+        return '<div class="item"><b>' + esc(x.kind) + '</b><span class="st ' + statusClass(x.status) + '">' + esc(x.status) + '</span><br>' +
+          'ยื่น ' + esc(x.at) + (x.date ? ' · วันสุดท้าย ' + esc(x.date) : '') + '</div>';
+      }).join('');
+    }).catch(function () { hide('apBox'); });
+  }
+  $('apKind').onchange = function () {
+    var bank = $('apKind').value === 'BANK';
+    $('apDateWrap').classList.toggle('hide', bank);
+    $('apBankHint').classList.toggle('hide', !bank);
+    $('apNoteLabel').textContent = bank ? 'หมายเหตุ (ถ้ามี เช่น ธนาคารใหม่)' : 'เหตุผล';
+  };
+  $('goAp').onclick = function () {
+    var kind = $('apKind').value;
+    if (kind === 'RESIGN' && !$('apDate').value) { show('กรุณาเลือกวันทำงานวันสุดท้าย', 'err'); return; }
+    busy(true); show('กำลังส่งคำขอ...', 'info');
+    call({ action: 'apAsk', kind: kind, date: $('apDate').value, note: $('apNote').value }).then(function (r) {
+      busy(false); show(r.message || (r.ok ? 'ส่งแล้ว' : 'ส่งไม่สำเร็จ'), r.ok ? 'ok' : 'err');
+      if (r.ok) { $('apNote').value = ''; loadAp(); }
+    }).catch(function (e) { busy(false); show('ส่งไม่สำเร็จ: ' + e.message, 'err'); });
+  };
+
   /* ---------- leave ---------- */
 
-  function statusClass(st) { return st === 'อนุมัติ' ? 'a' : st === 'รออนุมัติ' ? 'w' : 'r'; }
+  function statusClass(st) { return st === 'อนุมัติ' ? 'a' : (st === 'รออนุมัติ' || st === 'รอ HR' || st === 'รอผู้จัดการ') ? 'w' : 'r'; }
 
   function loadLeave() {
     call({ action: 'leaveMine' }).then(function (r) {
