@@ -144,9 +144,10 @@
   function render() {
     var pending = D.todo.leave.length + D.todo.adj.length, S = D.score;
     $('when').textContent = 'คุณ' + D.me + ' · ' + thDate(D.today) + ' · ' + D.at + ' น.';
-    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['shift', 'ตารางกะ'], ['rollout', 'ขยายระบบ'], ['team', 'สรุปทีม']]
+    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['shift', 'ตารางกะ'], ['rlog', 'บันทึกเปลี่ยนกะ'], ['rollout', 'ขยายระบบ'], ['team', 'สรุปทีม']]
       .map(function (t) { return '<button class="' + (TAB === t[0] ? 'on' : '') + '" onclick="TAB=\'' + t[0] + '\';ARM=null;render();scrollTo(0,0)">' + t[1] + '</button>'; }).join('');
     if (TAB === 'shift' && !D.roster) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บตารางกะจึงยังไม่มีข้อมูล</div>'; return; }
+    if (TAB === 'rlog') { $('app').innerHTML = rlogTab(); return; }
     if (TAB !== 'approve' && TAB !== 'shift' && !S) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน (Scorecard.gs) แท็บนี้จึงยังไม่มีข้อมูล</div>'; return; }
     if (TAB === 'team' && !S.org) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บสรุปทีมจึงยังไม่มีข้อมูล</div>'; return; }
     $('app').innerHTML = TAB === 'mgr' ? mgr() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : TAB === 'team' ? team() : TAB === 'shift' ? shifts() : rollout();
@@ -197,6 +198,24 @@
     });
     h += '<div class="note">⭐ ผู้จัดการ · วงจาง = ยังไม่ผูก LINE · ตำแหน่งและอายุงานมาจากฟอร์มพนักงาน</div>';
     return h;
+  }
+
+  /* ---------- บันทึกเปลี่ยนกะ: read-only log of shift change requests (RosterLock.gs rlOwnerLog_) ---------- */
+  function rlogTab() {
+    var L = D.rlog;
+    if (!L) return '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บนี้จึงยังไม่มีข้อมูล</div>';
+    var h = '<div class="box"><div class="h">บันทึกเปลี่ยนกะ 30 วัน <small>ดูอย่างเดียว · ผู้จัดการปั๊มเป็นผู้อนุมัติ</small></div>' +
+      '<div class="note">ตารางกะล็อกเองวันเสาร์ 12:00 ก่อนสัปดาห์เริ่ม หลังล็อกถ้าจะเปลี่ยน ผู้จัดการร้านขอ ผู้จัดการปั๊มอนุมัติ สาขาที่ไม่มีผู้จัดการปั๊ม บันทึกทันทีและแสดงที่นี่</div></div>';
+    if (!L.length) return h + '<div class="msg">ยังไม่มีรายการใน 30 วันนี้</div>';
+    var col = function (s) { return s === 'อนุมัติแล้ว' ? '#12b76a' : s === 'ไม่อนุมัติ' ? '#d92d20' : (s === 'รออนุมัติ' || s === 'รอผู้จัดการปั๊ม') ? '#f79009' : '#667085'; };
+    return h + L.map(function (x) {
+      return '<div class="box"><div class="h">' + esc(x.branch) + ' <small>' + esc(x.at) + '</small></div>' +
+        '<div><b style="color:' + col(x.status) + '">' + esc(x.kind === 'WEEK' ? 'ตารางทั้งสัปดาห์ · ' : '') + esc(x.status) + '</b>' +
+        (x.decider ? ' · ' + esc(x.decider) + (x.decidedAt ? ' ' + esc(x.decidedAt) : '') : '') + '</div>' +
+        '<div>ผู้ขอ: ' + esc(x.by) + (x.reason ? ' · เหตุผล: ' + esc(x.reason) : '') + '</div>' +
+        (x.items.length ? '<div style="margin-top:4px">' + x.items.map(function (t) { return '• ' + esc(t); }).join('<br>') + '</div>' : '') +
+        (x.note ? '<div class="note">' + esc(x.note) + '</div>' : '') + '</div>';
+    }).join('');
   }
 
   /* ---------- ตารางกะ: ดูอย่างเดียว ---------- */
