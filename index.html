@@ -199,6 +199,9 @@ table.wk th.lk{color:#1f3864}
       <div class="gridwrap" id="wkGrid"></div>
       <div class="legend" id="wkLegend"></div>
       <div id="wkLock" class="lockbar hide"></div>
+      <div id="shAddBox" class="hide"><button type="button" class="pinlink" id="shAddOpen">+ เพิ่มกะใหม่ (เวลาเข้า-ออกแบบใหม่)</button>
+        <div id="shAddForm" class="hide"><div class="nav"><input id="shStart" type="time" style="width:44%"> ถึง <input id="shEnd" type="time" style="width:44%"></div>
+        <button class="go alt" id="shAddGo" type="button">เพิ่มกะ</button></div></div>
       <div class="sec">แก้กะรายวัน (แตะช่องในตาราง หรือเลือกวันด้านล่าง)</div>
       <div id="dayStrip" class="days"></div>
       <div id="shiftCount" class="quota" style="margin-top:10px"></div>
@@ -615,6 +618,7 @@ table.wk th.lk{color:#1f3864}
       renderWeekGrid();
       loadRosterDay();
       renderLock();
+      if (r.addShift) open_('shAddBox'); else hide('shAddBox');
     });
   }
 
@@ -756,6 +760,18 @@ table.wk th.lk{color:#1f3864}
     });
   }
 
+  $('shAddOpen').onclick = function () { $('shAddForm').classList.toggle('hide'); };
+  $('shAddGo').onclick = function () {
+    var a = $('shStart').value, b = $('shEnd').value;
+    if (!a || !b) { show('กรุณาเลือกเวลาเข้าและเวลาออก', 'err'); return; }
+    $('shAddGo').disabled = true;
+    call({ action: 'rosterShiftAdd', branchId: teamBranch, start: a, end: b }).then(function (r) {
+      $('shAddGo').disabled = false;
+      if (!r) return;
+      show(r.message || '', r.ok ? 'ok' : 'err');
+      if (r.ok) { hide('shAddForm'); $('shStart').value = ''; $('shEnd').value = ''; loadRoster(); }
+    });
+  };
   $('wkPrev').onclick = function () { wkStart = addDays(wkStart, -7); selDay = 0; chg = {}; renderChg(); loadRoster(); };
   $('wkNext').onclick = function () { wkStart = addDays(wkStart, 7); selDay = 0; chg = {}; renderChg(); loadRoster(); };
 
