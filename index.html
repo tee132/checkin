@@ -442,6 +442,896 @@ table.wk th.lk{color:#1f3864}
       $('apList').innerHTML = (r.requests || []).map(function (x) {
         return '<div class="item"><b>' + esc(x.kind) + '</b><span class="st ' + statusClass(x.status) + '">' + esc(x.status) + '</span><br>' +
           'ยื่น ' + esc(x.at) + (x.date ? ' · วันสุดท้าย ' + esc(x.date) : '') + '</div>';
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ลงเวลาทำงาน</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Sukhumvit Set", "Noto Sans Thai", Tahoma, sans-serif; background: #f2f4f7; color: #1d2939; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 3px rgba(16,24,40,.08); }
+  .clock { font-size: 40px; font-weight: 700; text-align: center; letter-spacing: 1px; }
+  .date { text-align: center; color: #667085; margin-bottom: 4px; }
+  .branch { text-align: center; font-size: 18px; font-weight: 600; margin: 6px 0 4px; color: #1f3864; }
+  .who { text-align: center; color: #475467; margin-bottom: 14px; }
+  label { display: block; font-size: 14px; color: #475467; margin: 12px 0 6px; }
+  select, input, textarea { width: 100%; padding: 12px; font-size: 17px; border: 1px solid #d0d5dd; border-radius: 10px; background: #fff; }
+  textarea { min-height: 70px; }
+  .photo { display: flex; align-items: center; justify-content: center; height: 170px; border: 2px dashed #d0d5dd; border-radius: 12px; color: #667085; overflow: hidden; cursor: pointer; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .go { width: 100%; margin-top: 18px; padding: 16px; font-size: 19px; font-weight: 700; border: 0; border-radius: 12px; background: #12b76a; color: #fff; }
+  .go.alt { background: #1f3864; }
+  .go:disabled { background: #98a2b3; }
+  .welcome { margin-top: 14px; padding: 16px; border-radius: 12px; background: #ecfdf3; border: 1px solid #abefc6; }
+  .welcome h3 { margin: 0 0 4px; font-size: 18px; color: #05603a; }
+  .welcome .wsub { font-size: 14px; color: #067647; margin-bottom: 10px; }
+  .welcome ol { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.6; color: #101828; }
+  .welcome li { margin-bottom: 6px; }
+  .welcome button { margin-top: 10px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #12b76a; color: #fff; font-size: 16px; font-weight: 600; }
+  .msg { margin-top: 14px; padding: 14px; border-radius: 10px; font-size: 16px; display: none; }
+  .msg.ok { display: block; background: #ecfdf3; color: #05603a; }
+  .msg.err { display: block; background: #fef3f2; color: #b42318; }
+  .msg.info { display: block; background: #eff8ff; color: #175cd3; }
+  .consent { font-size: 13px; color: #475467; background: #f9fafb; border: 1px solid #eaecf0; border-radius: 10px; padding: 12px; margin-top: 12px; line-height: 1.6; }
+  .consent label { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: #1d2939; }
+  .consent input { width: auto; padding: 0; margin-top: 2px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .tabs button { flex: 1 1 22%; padding: 10px; border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; font-size: 15px; }
+  .tabs button.on { background: #1f3864; color: #fff; border-color: #1f3864; }
+  .hide { display: none; }
+  .quota { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+  .quota span { background: #eff8ff; color: #175cd3; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .list { margin-top: 16px; }
+  .item { border: 1px solid #eaecf0; border-radius: 10px; padding: 12px; margin-top: 8px; font-size: 14px; color: #475467; }
+  .item b { color: #1d2939; }
+  .item .row { display: flex; gap: 8px; margin-top: 10px; }
+  .item button { flex: 1; padding: 10px; border: 0; border-radius: 8px; font-size: 15px; font-weight: 600; }
+  .okb { background: #12b76a; color: #fff; }
+  .nob { background: #f2f4f7; color: #475467; }
+  .st { font-size: 12px; border-radius: 999px; padding: 3px 10px; margin-left: 6px; white-space: nowrap; }
+  .st.w { background: #fffaeb; color: #b54708; }
+  .st.a { background: #ecfdf3; color: #05603a; }
+  .st.r { background: #fef3f2; color: #b42318; }
+  .st.g { background: #f2f4f7; color: #667085; }
+  .sec { font-weight: 700; color: #1d2939; margin: 18px 0 2px; font-size: 15px; }
+  .days { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
+  .days button { flex: 0 0 auto; padding: 8px 10px; border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; font-size: 13px; line-height: 1.3; }
+  .days button.on { background: #1f3864; color: #fff; border-color: #1f3864; }
+  .gridwrap { overflow-x: auto; margin-top: 10px; }
+  table.wk { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  table.wk th, table.wk td { border: 1px solid #e4e7ec; padding: 6px 4px; text-align: center; white-space: nowrap; }
+  table.wk th { background: #f2f4f7; font-weight: 600; line-height: 1.25; }
+  table.wk td.nm { text-align: left; padding-left: 8px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+  table.wk td.c { cursor: pointer; }
+  table.wk td.off { background: #fff4e5; color: #b54708; }
+  table.wk td.pend { background: #fffaeb; color: #b54708; font-style: italic; }
+  table.wk td.none { color: #98a2b3; }
+  table.wk .sel { outline: 2px solid #1f3864; outline-offset: -2px; }
+  .legend { font-size: 12px; color: #475467; margin-top: 6px; line-height: 1.6; }
+  .item select { margin-top: 8px; padding: 9px; font-size: 15px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #475467; }
+  .nav button { border: 1px solid #d0d5dd; background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 14px; }
+  .empty { color: #98a2b3; font-size: 14px; text-align: center; padding: 18px 0; }
+  .foot { text-align: center; color: #98a2b3; font-size: 12px; margin-top: 14px; }
+.item button.rm{flex:none;font-weight:400;float:right;margin-left:8px;border:1px solid #d0d5dd;background:#fff;color:#b42318;border-radius:8px;padding:2px 8px;font-size:12px}
+.st.p{float:right;background:#fff4e5;color:#b54708}
+.lockbar{background:#f2f4f7;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.lockbar b{color:#1f3864}.lockbar .go{margin-top:8px;padding:12px;font-size:16px}
+table.wk td.chg{background:#fef0c7;color:#b54708;font-weight:700}
+table.wk th.lk{color:#1f3864}
+#chgBox{background:#fffaeb;border:1px solid #fedf89;border-radius:12px;padding:12px;margin-top:10px}
+#chgBox input{width:100%;margin-top:8px}
+#rmSheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.2);padding:16px;z-index:50}
+#rmSheet h3{margin:0 0 4px;font-size:17px}#rmSheet .why label{display:block;padding:10px;border:1px solid #e4e7ec;border-radius:10px;margin:6px 0}
+#rmSheet .why input{width:auto;padding:0}
+#rmSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
+  .pinlink { display: block; margin: 8px 0 0 auto; background: none; border: 0; color: #1f3864; font-size: 14px; text-decoration: underline; padding: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+    <div class="branch" id="branchName">กำลังเชื่อมต่อ LINE...</div>
+    <div class="who" id="who"></div>
+
+    <div id="tabs" class="tabs hide">
+      <button type="button" id="tabPunch" class="on">ลงเวลา</button>
+      <button type="button" id="tabAdj">ขอแก้เวลา</button>
+      <button type="button" id="tabLeave">ลา</button>
+      <button type="button" id="tabHist">ประวัติ</button>
+      <button type="button" id="tabApprove" class="hide">อนุมัติ</button>
+      <button type="button" id="tabTeam" class="hide">ทีม</button>
+    </div>
+
+    <div id="punchBox" class="hide">
+      <label id="selfieLabel">ถ่ายรูปนาฬิกาในร้าน</label>
+      <label class="photo" for="photo"><span id="photoText">แตะเพื่อถ่ายรูปนาฬิกาของสาขา<br>ให้เห็นเวลาชัดเจน</span><img id="preview" class="hide" alt=""></label>
+      <input id="photo" type="file" accept="image/*" capture="environment" class="hide">
+      <button class="go" id="goPunch" type="button">ลงเวลา</button>
+    </div>
+
+    <div id="linkBox" class="hide">
+      <label for="emp">เลือกชื่อของคุณ</label>
+      <select id="emp"><option value="">เลือกชื่อ</option></select>
+      <label for="pin">รหัส PIN (ใช้ครั้งเดียวตอนลงทะเบียน)</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+      <button type="button" class="pinlink" id="forgotPin">ลืม PIN? ขอตั้งใหม่</button>
+      <div class="consent">
+        บริษัทจะเก็บบัญชี LINE ตำแหน่ง GPS และรูปนาฬิกาที่สาขาตอนลงเวลา เพื่อใช้บันทึกเวลาทำงานและคำนวณค่าแรงเท่านั้น
+        เก็บรูปไว้ไม่เกิน 90 วัน และคุณขอดูหรือขอลบข้อมูลของตัวเองได้ที่ฝ่ายบุคคล
+        <label><input type="checkbox" id="consent"> ข้าพเจ้ายินยอมให้เก็บและใช้ข้อมูลตามข้อความข้างต้น</label>
+      </div>
+      <button class="go alt" id="goLink" type="button">ลงทะเบียน</button>
+      <div id="formHint" class="foot hide"></div>
+    </div>
+
+    <div id="adjBox" class="hide">
+      <label for="adjType">ประเภท</label>
+      <select id="adjType"><option value="IN">ลืมลงเวลาเข้า</option><option value="OUT">ลืมลงเวลาออก</option></select>
+      <label for="adjWhen">วันและเวลาจริง</label>
+      <input id="adjWhen" type="datetime-local">
+      <label for="adjReason">เหตุผล</label>
+      <textarea id="adjReason" placeholder="เช่น มือถือแบตหมด, GPS ไม่ขึ้น"></textarea>
+      <button class="go alt" id="goAdj" type="button">ส่งคำขอ</button>
+    </div>
+
+    <div id="leaveBox" class="hide">
+      <div id="quota" class="quota"></div>
+      <label>ประเภทการลา</label>
+      <select id="lvType"></select>
+      <label>วันที่เริ่ม</label>
+      <input id="lvFrom" type="date">
+      <label>วันที่สิ้นสุด</label>
+      <input id="lvTo" type="date">
+      <label>เหตุผล</label>
+      <textarea id="lvReason" placeholder="เช่น เป็นไข้ ไปพบแพทย์"></textarea>
+      <label id="lvFileLabel" class="hide">ลิงก์ใบรับรองแพทย์ (ลาป่วยตั้งแต่ 3 วันขึ้นไป ต้องแนบ)</label>
+      <input id="lvFile" class="hide" type="url" placeholder="วางลิงก์รูปใบรับรองแพทย์">
+      <button class="go alt" id="goLeave" type="button">ส่งใบลา</button>
+      <div id="lvList" class="list"></div>
+    </div>
+
+    <div id="histBox" class="hide">
+      <div id="histOff" class="quota"></div>
+      <div class="sec">กะของฉัน 7 วันข้างหน้า</div>
+      <div id="histNext" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <div class="sec">ลงเวลาย้อนหลัง 7 วัน</div>
+      <div id="histList" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <button type="button" class="pinlink" id="forgotPin2">ลืม PIN? ขอตั้งใหม่ (ใช้กับแอปสต็อก)</button>
+      <div id="apBox" class="hide">
+        <div class="sec">คำขอถึง HR (ผู้จัดการอนุมัติก่อน แล้ว HR)</div>
+        <select id="apKind"><option value="RESIGN">แจ้งลาออก</option><option value="BANK">ขอเปลี่ยนบัญชีรับเงินเดือน (Bookbank)</option></select>
+        <div id="apDateWrap"><label for="apDate">วันทำงานวันสุดท้าย</label><input id="apDate" type="date"></div>
+        <label for="apNote" id="apNoteLabel">เหตุผล</label>
+        <textarea id="apNote" placeholder="เขียนสั้นๆ"></textarea>
+        <div id="apBankHint" class="foot hide" style="text-align:left">ห้ามพิมพ์เลขบัญชีในแอป ส่งสำเนาสมุดบัญชีให้ HR โดยตรง HR จะแก้ในระบบเงินเดือนให้</div>
+        <button class="go alt" id="goAp" type="button">ส่งคำขอ</button>
+        <div id="apList" class="list"></div>
+      </div>
+    </div>
+
+    <div id="pinBox" class="hide">
+      <div class="sec">🔑 ตั้ง PIN ใหม่</div>
+      <div class="foot" style="text-align:left;margin-top:4px">HR อนุมัติแล้ว ตั้ง PIN ตัวเลข 4 หลักด้วยตัวเอง ไม่มีใครเห็น PIN นี้นอกจากคุณ ใช้ได้ทั้งแอปลงเวลาและแอปสต็อก</div>
+      <label for="pinNew">PIN ใหม่ 4 หลัก</label>
+      <input id="pinNew" type="password" inputmode="numeric" autocomplete="off" maxlength="4">
+      <label for="pinNew2">พิมพ์ PIN ใหม่อีกครั้ง</label>
+      <input id="pinNew2" type="password" inputmode="numeric" autocomplete="off" maxlength="4">
+      <button class="go alt" id="goPin" type="button">บันทึก PIN ใหม่</button>
+    </div>
+
+    <div id="rmSheet" class="hide">
+      <h3>เอาชื่อออกจากทีม</h3>
+      <div><b id="rmName"></b></div>
+      <div class="hint">ชื่อจะยังอยู่และลงเวลาได้ จนกว่าเจ้าของจะอนุมัติ ไม่มีการลบข้อมูล</div>
+      <div class="why" id="rmWhy"></div>
+      <input id="rmNote" placeholder="หมายเหตุ (ถ้ามี)" maxlength="200">
+      <button class="go" id="rmGo" type="button">ส่งให้เจ้าของอนุมัติ</button>
+      <button class="go alt" id="rmCancel" type="button">ยกเลิก</button>
+    </div>
+    <div id="teamBox" class="hide">
+      <select id="teamBranch" class="hide"></select>
+      <div class="sec">วันนี้</div>
+      <div id="todayList" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <div class="sec">จัดกะ</div>
+      <div class="nav"><button type="button" id="wkPrev">‹ ก่อนหน้า</button><span id="wkLabel"></span><button type="button" id="wkNext">ถัดไป ›</button></div>
+      <div class="gridwrap" id="wkGrid"></div>
+      <div class="legend" id="wkLegend"></div>
+      <div id="wkLock" class="lockbar hide"></div>
+      <div class="sec">แก้กะรายวัน (แตะช่องในตาราง หรือเลือกวันด้านล่าง)</div>
+      <div id="dayStrip" class="days"></div>
+      <div id="shiftCount" class="quota" style="margin-top:10px"></div>
+      <div id="rosterList" class="list"></div>
+      <div id="chgBox" class="hide"><b>ขอเปลี่ยนกะ (สัปดาห์ล็อกแล้ว)</b><div id="chgList"></div>
+        <input id="chgWhy" placeholder="เหตุผล เช่น น้องป่วย สลับกะกับ..." maxlength="200">
+        <button class="go" id="chgGo" type="button">ส่งขออนุมัติเปลี่ยนกะ</button>
+        <button class="go alt" id="chgClear" type="button">ล้างรายการ</button></div>
+    </div>
+
+    <div id="approveBox" class="hide">
+      <div class="sec">ใบลา / วันหยุด</div>
+      <div id="pendList" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <div class="sec">ขอแก้เวลา</div>
+      <div id="adjList" class="list"><div class="empty">กำลังโหลด...</div></div>
+    </div>
+
+    <div id="welcome" class="welcome hide">
+      <h3>✅ ผูก LINE สำเร็จแล้ว</h3>
+      <div class="wsub" id="welcomeWho"></div>
+      <ol>
+        <li><b>มาถึงร้าน</b> สแกน QR ของสาขา (หรือเปิดลิงก์นี้) ถ่ายรูปนาฬิกาในร้าน แล้วกด <b>ลงเวลา</b></li>
+        <li><b>เลิกงาน</b> เปิดลิงก์เดิม ถ่ายรูป แล้วกด <b>ลงเวลา</b> อีกครั้ง ระบบรู้เองว่าเป็นเวลาออก</li>
+        <li><b>ลืมลงเวลา</b> ไปที่แท็บ <b>ขอแก้เวลา</b> ผู้จัดการจะอนุมัติให้</li>
+        <li><b>อยากหยุดหรือลา</b> ไปที่แท็บ <b>ลา</b> ส่งล่วงหน้า</li>
+        <li><b>ดูเวลาของตัวเอง</b> ที่แท็บ <b>ประวัติ</b></li>
+      </ol>
+      <button type="button" onclick="hide('welcome')">เข้าใจแล้ว เริ่มใช้งาน</button>
+    </div>
+    <div id="msg" class="msg"></div>
+  </div>
+  <div class="foot">ระบบลงเวลาทำงาน · เวลาที่บันทึกใช้เวลาของเซิร์ฟเวอร์</div>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+  // ---- fill these two in before deploying ----
+  var LIFF_ID = '2013002799-hRe7uKEx';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
+  // -------------------------------------------
+
+  var $ = function (id) { return document.getElementById(id); };
+  var branchId = '', photoData = null, selfieRequired = true, retried = false;
+
+  function show(text, kind) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; }
+  function hide(id) { $(id).classList.add('hide'); }
+  function open_(id) { $(id).classList.remove('hide'); }
+  function busy(on) { ['goPunch', 'goLink', 'goAdj', 'goLeave', 'goPin', 'forgotPin', 'forgotPin2'].forEach(function (b) { if ($(b)) $(b).disabled = on; }); }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t === undefined || t === null ? '' : t; return d.innerHTML; }
+  function today_() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
+
+  function tick() {
+    var d = new Date();
+    $('clock').textContent = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Bangkok' });
+    $('date').textContent = d.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' });
+  }
+  tick(); setInterval(tick, 1000);
+
+  /** POST as text/plain so the browser sends no preflight request. */
+  function call(payload) {
+    payload.idToken = liff.getIDToken();
+    if (!payload.idToken) {
+      // LINE sometimes drops the token while the page sits open: reload once to get a fresh one
+      try {
+        if (!sessionStorage.getItem('tokReload')) {
+          sessionStorage.setItem('tokReload', '1');
+          show('กำลังเชื่อมต่อ LINE ใหม่...', 'info');
+          location.reload();
+          return new Promise(function () {});
+        }
+      } catch (e) { /* storage blocked: fall through */ }
+      return Promise.resolve({ ok: false, message: 'LINE ไม่ส่งข้อมูลยืนยันตัวตน กรุณาปิดหน้านี้ (X มุมขวาบน) แล้วเปิดลิงก์ใหม่' });
+    }
+    try { sessionStorage.removeItem('tokReload'); } catch (e) { /* ignore */ }
+    return fetch(API_URL, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res && res.expired && !retried) {   // LINE token aged out: log in again, once
+          retried = true;
+          liff.logout();
+          liff.login({ redirectUri: location.href });
+          return { ok: false, message: 'กำลังเข้าสู่ระบบ LINE ใหม่...' };
+        }
+        return res;
+      });
+  }
+
+  function start() {
+    liff.init({ liffId: LIFF_ID }).then(function () {
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      // read the branch only after init: LINE adds its own parameters to the address
+      branchId = new URLSearchParams(location.search).get('b') || '';
+      if (!branchId) { $('branchName').textContent = ''; show('กรุณาสแกน QR ที่สาขาเพื่อเปิดหน้านี้', 'err'); return; }
+      return call({ action: 'whoami', branchId: branchId }).then(function (r) { render(r); checkPin(); });
+    }).catch(function (e) {
+      $('branchName').textContent = '';
+      show('เชื่อมต่อ LINE ไม่สำเร็จ: ' + (e && e.message ? e.message : e), 'err');
+    });
+  }
+
+  function render(r) {
+    if (!r) return;
+    if (!r.ok) { show(r.message || 'เกิดข้อผิดพลาด', 'err'); return; }
+    $('branchName').textContent = r.branch ? r.branch.name : '';
+    if (r.status === 'NEW') {
+      $('who').textContent = 'ยังไม่ได้ผูก LINE กับพนักงาน';
+      var sel = $('emp');
+      (r.employees || []).forEach(function (e) {
+        var o = document.createElement('option'); o.value = e.id; o.textContent = e.name; sel.appendChild(o);
+      });
+      open_('linkBox');
+      if (r.formUrl) {
+        $('formHint').innerHTML = 'ไม่มีชื่อของคุณในรายการ? <a href="' + esc(r.formUrl) + '">กรอกฟอร์มข้อมูลพนักงาน</a> แล้วรอ HQ อนุมัติ';
+        open_('formHint');
+      }
+      if (!(r.employees || []).length) show('ไม่มีรายชื่อที่ยังว่างอยู่ในสาขานี้ กรุณาแจ้ง HQ', 'err');
+      return;
+    }
+    if (r.status === 'ACTIVE') {
+      $('who').textContent = r.name;
+      selfieRequired = r.selfieRequired !== false;
+      $('selfieLabel').textContent = selfieRequired ? 'ถ่ายรูปนาฬิกาในร้าน (จำเป็น)' : 'ถ่ายรูปนาฬิกาในร้าน (ไม่บังคับ)';
+      open_('tabs'); open_('punchBox');
+      // manager tabs at once from the last visit; leaveMine (slow) confirms below
+      try { if (localStorage.getItem('ci_mgr') === '1') { isManager = true; $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); } } catch (e) { /* storage blocked */ }
+      loadLeave();
+      return;
+    }
+    $('who').textContent = r.name || '';
+    show(r.message || 'ยังลงเวลาไม่ได้', 'info');
+    if (r.status === 'PENDING' || r.status === 'WRONG_BRANCH') { open_('tabs'); }
+  }
+
+  var TABS = [['tabPunch', 'punchBox'], ['tabAdj', 'adjBox'], ['tabLeave', 'leaveBox'], ['tabHist', 'histBox'], ['tabApprove', 'approveBox'], ['tabTeam', 'teamBox']];
+  var isManager = false;
+
+  function selectTab(id) {
+    TABS.forEach(function (t) {
+      var b = $(t[0]);
+      if (!b) return;
+      if (t[0] === id) { b.classList.add('on'); open_(t[1]); }
+      else { b.classList.remove('on'); hide(t[1]); }
+    });
+    if (id === 'tabApprove') $('tabApprove').classList.remove('hide');
+    if (id === 'tabTeam') $('tabTeam').classList.remove('hide');
+    $('msg').className = 'msg';
+  }
+  TABS.forEach(function (t) {
+    var b = $(t[0]);
+    if (!b) return;
+    b.onclick = function () {
+      selectTab(t[0]);
+      if (t[0] === 'tabApprove') { loadPending(); loadAdj(); }
+      if (t[0] === 'tabTeam') loadTeam();
+      if (t[0] === 'tabLeave') loadLeave();
+      if (t[0] === 'tabHist') { loadHistory(); loadAp(); }
+    };
+  });
+
+  /* ---------- history ---------- */
+
+  var DOW = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+  function dayLabel(d) {
+    var dt = new Date(d + 'T00:00:00Z');
+    return DOW[dt.getUTCDay()] + ' ' + dt.getUTCDate() + '/' + (dt.getUTCMonth() + 1);
+  }
+
+  /* short Thai name for a shift: ช เช้า, ส สาย, ป ปิดร้าน, ผจ ผู้จัดการ (08:00 ถึง 17:00) */
+  function shiftKind(s) {
+    var a = s.split('-'), st = a[0] || '', en = a[1] || '';
+    if (st === '08:00' && en === '17:00') return 'ผจ';
+    if (en >= '19:00') return 'ป';
+    if (st < '07:00') return 'ช';
+    return 'ส';
+  }
+  function shiftAbbr(list) {
+    var by = {}, out = {};
+    list.slice().sort().forEach(function (s) { var k = shiftKind(s); (by[k] = by[k] || []).push(s); });
+    Object.keys(by).forEach(function (k) {
+      by[k].forEach(function (s, i) { out[s] = by[k].length > 1 ? k + (i + 1) : k; });
+    });
+    return out;
+  }
+  var KIND_NAME = { 'ช': 'เช้า', 'ส': 'สาย', 'ป': 'ปิดร้าน', 'ผจ': 'ผู้จัดการ' };
+  function shiftName(s, abbr) {
+    var k = (abbr && abbr[s]) || shiftKind(s);
+    return (KIND_NAME[k.replace(/\d+$/, '')] || '') + (/\d$/.test(k) ? ' ' + k.slice(-1) : '');
+  }
+
+  function renderUpcoming(r) {
+    var list = r.upcoming || [];
+    if (!list.length) { $('histNext').innerHTML = '<div class="empty">ยังไม่มีข้อมูลกะ</div>'; return; }
+    var abbr = shiftAbbr(r.shifts || []);
+    $('histNext').innerHTML = list.map(function (u, i) {
+      var tag, cls, sub = '';
+      if (u.plan === 'OFF') { tag = 'วันหยุด'; cls = 'w'; }
+      else if (u.plan === 'OFF_PENDING') { tag = 'ขอหยุด รออนุมัติ'; cls = 'w'; }
+      else if (u.plan) { tag = 'กะ' + shiftName(u.plan, abbr) + ' ' + u.plan.replace('-', ' ถึง '); cls = 'a'; }
+      else { tag = 'ยังไม่ได้จัดกะ'; cls = 'g'; sub = 'ระบบจะดูกะจากเวลาที่สแกนเข้างาน'; }
+      return '<div class="item"><b>' + (i === 0 ? 'วันนี้ ' : '') + dayLabel(u.date) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
+        (sub ? '<br><small>' + sub + '</small>' : '') + '</div>';
+    }).join('');
+  }
+
+  function loadHistory() {
+    $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'history' }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('histList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; $('histNext').innerHTML = ''; return; }
+      renderUpcoming(r);
+      var o = r.dayOff || {};
+      var used = (o.approved || 0) + (o.pending || 0);
+      $('histOff').innerHTML = '<span>วันหยุดเดือนนี้ ' + used + ' จาก ' + o.required + ' วัน' +
+        (o.pending ? ' (รออนุมัติ ' + o.pending + ')' : '') + '</span>' +
+        (o.left ? '<span>ต้องลงวันหยุดอีก ' + o.left + ' วัน</span>' : '');
+      if (!(r.days || []).length) { $('histList').innerHTML = '<div class="empty">ยังไม่มีการลงเวลาใน 7 วันที่ผ่านมา</div>'; return; }
+      $('histList').innerHTML = r.days.map(function (d) {
+        var tag, cls;
+        if (d.status === 'สาย') { tag = 'สาย ' + d.lateMin + ' นาที'; cls = 'r'; }
+        else if (d.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
+        else if (d.status === 'ขาด') { tag = 'ขาดงาน'; cls = 'r'; }
+        else if (d.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'w'; }
+        else if (d.status === 'หยุด' || d.status === 'ลา') { tag = d.leaveType || d.status; cls = 'w'; }
+        else if (['ยังไม่เริ่มใช้ระบบ', 'ไม่มีกะ', 'ยังไม่ได้ลงเวลา', 'ไม่มีการลงเวลา'].indexOf(d.status) >= 0) {
+          tag = d.status === 'ไม่มีกะ' ? 'วันหยุดประจำ / ไม่มีกะ' : d.status; cls = d.status === 'ไม่มีการลงเวลา' ? 'r' : 'g';
+        }
+        else if (d.status === 'ปกติ') { tag = 'ตรงเวลา'; cls = 'a'; }
+        else { tag = d.status || ''; cls = 'g'; }
+        var times = d.inT ? 'เข้า ' + d.inT + (d.outT ? ' · ออก ' + d.outT : ' · ยังไม่ลงเวลาออก') : '';
+        return '<div class="item"><b>' + dayLabel(d.date) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
+          (times ? '<br>' + times : '') + (d.shift ? '<br>กะ ' + esc(d.shift) : '') + '</div>';
+      }).join('');
+    });
+  }
+
+  /* ---------- resign / Bookbank request: manager, then HR (Approvals.gs) ---------- */
+  function loadAp() {
+    call({ action: 'apMine' }).then(function (r) {
+      if (!r || !r.ok || !r.on) { hide('apBox'); return; }
+      open_('apBox');
+      $('apList').innerHTML = (r.requests || []).map(function (x) {
+        return '<div class="item"><b>' + esc(x.kind) + '</b><span class="st ' + statusClass(x.status) + '">' + esc(x.status) + '</span><br>' +
+          'ยื่น ' + esc(x.at) + (x.date ? ' · วันสุดท้าย ' + esc(x.date) : '') + '</div>';
+      }).join('');
+    }).catch(function () { hide('apBox'); });
+  }
+  $('apKind').onchange = function () {
+    var bank = $('apKind').value === 'BANK';
+    $('apDateWrap').classList.toggle('hide', bank);
+    $('apBankHint').classList.toggle('hide', !bank);
+    $('apNoteLabel').textContent = bank ? 'หมายเหตุ (ถ้ามี เช่น ธนาคารใหม่)' : 'เหตุผล';
+  };
+  $('goAp').onclick = function () {
+    var kind = $('apKind').value;
+    if (kind === 'RESIGN' && !$('apDate').value) { show('กรุณาเลือกวันทำงานวันสุดท้าย', 'err'); return; }
+    busy(true); show('กำลังส่งคำขอ...', 'info');
+    call({ action: 'apAsk', kind: kind, date: $('apDate').value, note: $('apNote').value }).then(function (r) {
+      busy(false); show(r.message || (r.ok ? 'ส่งแล้ว' : 'ส่งไม่สำเร็จ'), r.ok ? 'ok' : 'err');
+      if (r.ok) { $('apNote').value = ''; loadAp(); }
+    }).catch(function (e) { busy(false); show('ส่งไม่สำเร็จ: ' + e.message, 'err'); });
+  };
+
+  /* ---------- leave ---------- */
+
+  function statusClass(st) { return st === 'อนุมัติ' ? 'a' : (st === 'รออนุมัติ' || st === 'รอ HR' || st === 'รอผู้จัดการ') ? 'w' : 'r'; }
+
+  function loadLeave() {
+    call({ action: 'leaveMine' }).then(function (r) {
+      if (!r || !r.ok) return;
+      isManager = !!r.isManager;
+      try { localStorage.setItem('ci_mgr', isManager ? '1' : '0'); } catch (e) { /* storage blocked */ }
+      $('tabApprove').classList.toggle('hide', !isManager); $('tabTeam').classList.toggle('hide', !isManager);
+      var sel = $('lvType');
+      if (!sel.options.length) {
+        (r.types || []).forEach(function (t) {
+          var o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o);
+        });
+      }
+      $('quota').innerHTML = (r.quota || []).map(function (q) {
+        return '<span>' + esc(q.type) + ' ' + (q.left === '' ? 'ไม่จำกัด' : 'เหลือ ' + q.left + ' วัน') + '</span>';
+      }).join('');
+      if (!$('lvFrom').value) { $('lvFrom').value = today_(); $('lvTo').value = today_(); }
+      $('lvList').innerHTML = !(r.requests || []).length
+        ? '<div class="empty">ยังไม่มีใบลา</div>'
+        : (r.requests || []).map(function (x) {
+            return '<div class="item"><b>' + esc(x.type) + '</b>' +
+              '<span class="st ' + statusClass(x.status) + '">' + esc(x.status) + '</span><br>' +
+              esc(x.from) + (x.to && x.to !== x.from ? ' ถึง ' + esc(x.to) : '') + '</div>';
+          }).join('');
+    });
+  }
+
+  $('goLeave').onclick = function () {
+    busy(true); show('กำลังส่งใบลา...', 'info');
+    call({
+      action: 'leaveSubmit', type: $('lvType').value, from: $('lvFrom').value, to: $('lvTo').value,
+      reason: $('lvReason').value, file: $('lvFile').value
+    }).then(function (r) {
+      busy(false);
+      if (!r) return;
+      show(r.message || (r.ok ? 'ส่งแล้ว' : 'ส่งไม่สำเร็จ'), r.ok ? 'ok' : 'err');
+      if (r.ok) { $('lvReason').value = ''; $('lvFile').value = ''; loadLeave(); }
+    });
+  };
+
+  /* ---------- manager: time corrections ---------- */
+
+  function loadAdj() {
+    $('adjList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'adjPending' }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('adjList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      if (!(r.pending || []).length) { $('adjList').innerHTML = '<div class="empty">ไม่มีคำขอแก้เวลา</div>'; return; }
+      $('adjList').innerHTML = r.pending.map(function (x) {
+        return '<div class="item" data-id="' + esc(x.id) + '"><b>' + esc(x.name) + '</b> · ' + esc(x.type) + '<br>' +
+          esc(x.when) + (x.reason ? '<br>' + esc(x.reason) : '') +
+          '<div class="row"><button class="okb" data-d="อนุมัติ">อนุมัติ</button><button class="nob" data-d="ไม่อนุมัติ">ไม่อนุมัติ</button></div></div>';
+      }).join('');
+      Array.prototype.forEach.call($('adjList').querySelectorAll('button'), function (b) {
+        b.onclick = function () {
+          b.disabled = true;
+          call({ action: 'adjDecide', id: b.parentNode.parentNode.getAttribute('data-id'), decision: b.getAttribute('data-d') })
+            .then(function (res) { if (!res) return; show(res.message || '', res.ok ? 'ok' : 'err'); loadAdj(); });
+        };
+      });
+    });
+  }
+
+  /* ---------- manager: team today and shifts ---------- */
+
+  var teamBranch = '', wkStart = '', selDay = 0, roster = null;
+  function monOf(d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return addDays(d, -((w + 6) % 7)); }
+  var chg = {};   // 'empId|date' -> new value, waiting to be sent to the owner (locked week)
+  function addDays(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+
+  function loadTeam() {
+    $('todayList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'teamToday', branchId: teamBranch }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('todayList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      teamBranch = r.branchId;
+      var sel = $('teamBranch');
+      if ((r.branches || []).length > 1 && !sel.options.length) {
+        r.branches.forEach(function (b) { var o = document.createElement('option'); o.value = b.id; o.textContent = b.name; sel.appendChild(o); });
+        sel.value = teamBranch; open_('teamBranch');
+        sel.onchange = function () { teamBranch = sel.value; chg = {}; renderChg(); loadTeam(); };
+      }
+      $('todayList').innerHTML = !(r.people || []).length ? '<div class="empty">ยังไม่มีพนักงานในสาขานี้</div>' :
+        r.people.map(function (p) {
+          var tag, cls;
+          if (p.status === 'สาย') { tag = 'สาย ' + p.lateMin + ' นาที'; cls = 'r'; }
+          else if (p.status === 'ขาด') { tag = 'ขาด'; cls = 'r'; }
+          else if (p.status === 'ยังไม่มา') { tag = 'ยังไม่มา'; cls = 'g'; }
+          else if (p.status === 'ไม่มีกะ') { tag = 'ไม่มีกะ'; cls = 'g'; }
+          else if (p.status === 'หยุด' || p.status === 'ลา') { tag = p.leaveType || p.status; cls = 'w'; }
+          else if (p.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'a'; }
+          else if (p.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
+          else { tag = p.status === 'ปกติ' ? 'ตรงเวลา' : p.status; cls = 'a'; }
+          var rm = rmInfo.pending && rmInfo.pending[p.id] ? '<span class="st p">รอเจ้าของอนุมัติเอาออก</span>'
+            : (rmInfo.canAsk && p.id ? '<button type="button" class="rm" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ไม่ใช่พนักงาน</button>' : '');
+          return '<div class="item">' + rm + '<b>' + esc(p.name) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
+            (p.inT ? '<br>เข้า ' + p.inT + (p.outT ? ' · ออก ' + p.outT : '') : '') + (p.shift ? '<br>กะ ' + esc(p.shift) : '') + '</div>';
+        }).join('');
+      Array.prototype.forEach.call($('todayList').querySelectorAll('button.rm'), function (b) {
+        b.onclick = function () { openRemove(b.getAttribute('data-id'), b.getAttribute('data-name')); };
+      });
+      if (!rmLoaded[teamBranch]) { rmLoaded[teamBranch] = 1; loadRemove(); }
+      if (!wkStart) wkStart = monOf(r.date);
+      loadRoster();
+    });
+  }
+
+  /* ---------- manager: ask to remove a non-employee (owner approves in LINE) ---------- */
+  var rmInfo = {}, rmLoaded = {}, rmEmp = '';
+  function loadRemove() {
+    call({ action: 'removeList', branchId: teamBranch }).then(function (r) {
+      if (!r || !r.ok) return;
+      rmInfo = r; rmLoaded = {}; rmLoaded[teamBranch] = 1; loadTeam();
+    });
+  }
+  function openRemove(id, name) {
+    rmEmp = id; $('rmName').textContent = name; $('rmNote').value = '';
+    $('rmWhy').innerHTML = (rmInfo.reasons || []).map(function (t, i) {
+      return '<label><input type="radio" name="rmWhy" value="' + esc(t) + '"' + (i ? '' : ' checked') + '> ' + esc(t) + '</label>';
+    }).join('');
+    open_('rmSheet');
+  }
+  $('rmCancel').onclick = function () { hide('rmSheet'); };
+  $('rmGo').onclick = function () {
+    var w = document.querySelector('input[name=rmWhy]:checked');
+    $('rmGo').disabled = true;
+    call({ action: 'removeAsk', empId: rmEmp, reason: w ? w.value : '', note: $('rmNote').value }).then(function (r) {
+      $('rmGo').disabled = false;
+      if (!r) return;
+      hide('rmSheet'); show(r.message || '', r.ok ? 'ok' : 'err');
+      if (r.ok) loadRemove();
+    });
+  };
+
+  function loadRoster() {
+    $('rosterList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'rosterGet', branchId: teamBranch, start: wkStart }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('rosterList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      roster = r;
+      $('wkLabel').textContent = dayLabel(r.days[0]) + ' ถึง ' + dayLabel(r.days[6]);
+      $('dayStrip').innerHTML = r.days.map(function (d, i) {
+        return '<button type="button" data-i="' + i + '" class="' + (i === selDay ? 'on' : '') + '">' + dayLabel(d).replace(' ', '<br>') + '</button>';
+      }).join('');
+      Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (b) {
+        b.onclick = function () { selDay = Number(b.getAttribute('data-i')); renderWeekGrid(); loadRosterDay(); 
+          Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); }); };
+      });
+      renderWeekGrid();
+      loadRosterDay();
+      renderLock();
+    });
+  }
+
+  function lk() { return (roster && roster.lock && roster.lock.on) ? roster.lock : null; }
+  function renderLock() {
+    var L = lk();
+    if (roster && roster.viewOnly) { var vw = L && (L.weeks || [])[0]; $('wkLock').innerHTML = '👀 <b>ดูอย่างเดียว</b> สาขานี้ดูตารางกะได้ แต่แก้ไม่ได้' + (vw && vw.status ? ' · สัปดาห์นี้: ' + esc(vw.status) : ''); open_('wkLock'); return; }
+    if (!L) { hide('wkLock'); return; }
+    var w = (L.weeks || [])[0];
+    if (!w) { hide('wkLock'); return; }
+    var dl = String(L.deadline || 'SAT 12:00').replace('SAT', 'วันเสาร์').replace('FRI', 'วันศุกร์').replace('THU', 'วันพฤหัส').replace('SUN', 'วันอาทิตย์');
+    var h;
+    if (w.status === 'อนุมัติแล้ว') h = '🔒 <b>เจ้าของอนุมัติแล้ว</b> สัปดาห์นี้ล็อก จะเปลี่ยนกะต้องส่งคำขออนุมัติ';
+    else if (w.status === 'ล็อกอัตโนมัติ') h = '🔒 <b>สัปดาห์นี้ล็อกแล้ว</b> จะเปลี่ยนกะต้องส่งคำขออนุมัติ';
+    else if (w.status === 'รออนุมัติ') h = '⏳ <b>ส่งแล้ว รอเจ้าของอนุมัติ</b> ระหว่างนี้แก้ไม่ได้<button class="go alt" id="wkBack" type="button">ดึงกลับมาแก้</button>';
+    else h = '📝 <b>ยังไม่ได้ส่ง</b> จัดให้ครบแล้วส่งให้เจ้าของอนุมัติ ภายใน' + esc(dl) + ' ก่อนสัปดาห์เริ่ม' + (w.canSend ? '<button class="go" id="wkSend" type="button">ส่งให้เจ้าของอนุมัติ</button>' : '');
+    $('wkLock').innerHTML = h; open_('wkLock');
+    if ($('wkSend')) $('wkSend').onclick = function () {
+      $('wkSend').disabled = true;
+      call({ action: 'rosterWeekSubmit', branchId: teamBranch, weekStart: w.mon }).then(function (r) { if (!r) return; show(r.message || '', r.ok ? 'ok' : 'err'); loadRoster(); });
+    };
+    if ($('wkBack')) $('wkBack').onclick = function () {
+      $('wkBack').disabled = true;
+      call({ action: 'rosterWeekWithdraw', branchId: teamBranch, weekStart: w.mon }).then(function (r) { if (!r) return; show(r.message || '', r.ok ? 'ok' : 'err'); loadRoster(); });
+    };
+  }
+  function renderChg() {
+    var keys = Object.keys(chg);
+    if (!keys.length) { hide('chgBox'); return; }
+    var names = {}; (roster.people || []).forEach(function (p) { names[p.id] = p.name; });
+    $('chgList').innerHTML = keys.map(function (k) {
+      var a = k.split('|'), v = chg[k];
+      return '<div>• ' + esc(names[a[0]] || a[0]) + ' ' + esc(dayLabel(a[1])) + ' → ' + esc(v === 'OFF' ? 'หยุด' : (v ? 'กะ ' + v : 'ไม่ระบุ')) + '</div>';
+    }).join('');
+    open_('chgBox');
+  }
+  $('chgClear').onclick = function () { chg = {}; renderChg(); renderWeekGrid(); loadRosterDay(); };
+  $('chgGo').onclick = function () {
+    var list = Object.keys(chg).map(function (k) { var a = k.split('|'); return { empId: a[0], date: a[1], value: chg[k] }; });
+    $('chgGo').disabled = true;
+    call({ action: 'rosterChangeAsk', changes: list, reason: $('chgWhy').value }).then(function (r) {
+      $('chgGo').disabled = false;
+      if (!r) return;
+      show(r.message || '', r.ok ? 'ok' : 'err');
+      if (r.ok) { chg = {}; $('chgWhy').value = ''; renderChg(); loadRoster(); }
+    });
+  };
+
+  function renderWeekGrid() {
+    var r = roster, abbr = shiftAbbr(r.shifts || []);
+    r.people.forEach(function (p) { p.plan.forEach(function (v) {
+      if (v && v.indexOf('-') > 0 && !abbr[v]) abbr[v] = shiftKind(v) + '*';
+    }); });
+    var head = '<tr><th>ชื่อ</th>' + r.days.map(function (d, i) {
+      var ls = lk() ? lk().days[i] : '';
+      return '<th class="' + (i === selDay ? 'sel' : '') + (ls ? ' lk' : '') + '">' + (ls === 'locked' ? '🔒' : ls === 'waiting' ? '⏳' : '') + dayLabel(d).replace(' ', '<br>') + '</th>';
+    }).join('') + '</tr>';
+    var body = r.people.map(function (p, pi) {
+      return '<tr><td class="nm">' + esc(p.name) + '</td>' + p.plan.map(function (v, i) {
+        var t, c;
+        if (v === 'OFF') { t = 'หยุด'; c = 'off'; }
+        else if (v === 'OFF_PENDING') { t = 'รอ'; c = 'pend'; }
+        else if (v) { t = abbr[v] || v; c = ''; }
+        else { t = '·'; c = 'none'; }
+        var key = p.id + '|' + r.days[i], L = lk(), nv = chg[key] !== undefined ? chg[key] : (L && L.pend && L.pend[key] !== undefined ? L.pend[key] : undefined);
+        if (nv !== undefined) { t = '→' + (nv === 'OFF' ? 'หยุด' : (nv ? (abbr[nv] || nv) : '·')); c = 'chg'; }
+        return '<td class="c ' + c + (i === selDay ? ' sel' : '') + '" data-i="' + i + '">' + esc(t) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    // how many people on each shift per day, so gaps show at a glance
+    var foot = '<tr><td class="nm"><b>เข้างาน</b></td>' + r.days.map(function (d, i) {
+      var n = r.people.filter(function (p) { var v = p.plan[i]; return v && v !== 'OFF' && v !== 'OFF_PENDING'; }).length;
+      var off = r.people.filter(function (p) { return p.plan[i] === 'OFF'; }).length;
+      return '<td' + (i === selDay ? ' class="sel"' : '') + '><b>' + n + '</b>' + (off ? '<br><small>หยุด ' + off + '</small>' : '') + '</td>';
+    }).join('') + '</tr>';
+    $('wkGrid').innerHTML = r.people.length
+      ? '<table class="wk">' + head + body + foot + '</table>'
+      : '<div class="empty">ยังไม่มีพนักงานในสาขานี้</div>';
+    var seen = {};
+    $('wkLegend').innerHTML = Object.keys(abbr).sort().map(function (s) {
+      if (seen[abbr[s]]) return ''; seen[abbr[s]] = 1;
+      return '<b>' + esc(abbr[s]) + '</b> ' + s.replace('-', ' ถึง ');
+    }).filter(Boolean).join(' · ') + ' · <b>หยุด</b> วันหยุด · <b>รอ</b> ขอหยุดรออนุมัติ · <b>·</b> ยังไม่ได้จัด';
+    Array.prototype.forEach.call($('wkGrid').querySelectorAll('td.c'), function (td) {
+      td.onclick = function () {
+        selDay = Number(td.getAttribute('data-i'));
+        Array.prototype.forEach.call($('dayStrip').querySelectorAll('button'), function (x) {
+          x.classList.toggle('on', Number(x.getAttribute('data-i')) === selDay); });
+        renderWeekGrid(); loadRosterDay();
+        $('dayStrip').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    });
+  }
+
+  function loadRosterDay() {
+    var r = roster, d = r.days[selDay];
+    var count = {};
+    r.people.forEach(function (p) { var v = p.plan[selDay] || 'ไม่ได้ระบุ'; count[v] = (count[v] || 0) + 1; });
+    $('shiftCount').innerHTML = Object.keys(count).map(function (k) {
+      var label = k === 'OFF' || k === 'OFF_PENDING' ? 'หยุด' : k;
+      return '<span>' + esc(label) + ' ' + count[k] + ' คน</span>';
+    }).join('');
+    $('rosterList').innerHTML = r.people.map(function (p) {
+      var v = p.plan[selDay];
+      var opts = '<option value="">ไม่ได้ระบุ (ดูจากเวลาที่สแกน)</option>' +
+        r.shifts.map(function (s) { return '<option value="' + s + '">กะ ' + s.replace('-', ' ถึง ') + '</option>'; }).join('') +
+        '<option value="OFF">วันหยุด</option>';
+      return '<div class="item"><b>' + esc(p.name) + '</b>' +
+        '<span class="st ' + (p.offThisMonth === p.limit ? 'a' : 'w') + '">หยุดเดือนนี้ ' + p.offThisMonth + '/' + p.limit + '</span>' +
+        (v === 'OFF_PENDING' ? '<br><span class="st w" style="margin-left:0">ขอหยุดวันนี้ รออนุมัติ</span>' : '') +
+        '<select data-emp="' + esc(p.id) + '">' + opts + '</select></div>';
+    }).join('');
+    Array.prototype.forEach.call($('rosterList').querySelectorAll('select'), function (sel, i) {
+      var v = r.people[i].plan[selDay];
+      sel.value = v === 'OFF_PENDING' ? 'OFF' : (v || '');
+      if (v && v !== 'OFF' && v !== 'OFF_PENDING' && sel.value !== v) {
+        var o = document.createElement('option'); o.value = v; o.textContent = 'กะ ' + v.replace('-', ' ถึง '); sel.appendChild(o); sel.value = v;
+      }
+      var ls = lk() ? lk().days[selDay] : '', key = r.people[i].id + '|' + d;
+      if (ls === 'waiting') sel.disabled = true;
+      if (lk() && lk().pend && lk().pend[key] !== undefined) sel.disabled = true;
+      if (chg[key] !== undefined) sel.value = chg[key];
+      if (r.viewOnly) { sel.disabled = true; return; }
+      if (ls === 'locked') { sel.onchange = function () {
+        var orig = v === 'OFF_PENDING' ? 'OFF' : (v || '');
+        if (sel.value === orig) delete chg[key]; else chg[key] = sel.value;
+        renderChg(); renderWeekGrid();
+      }; return; }
+      sel.onchange = function () {
+        sel.disabled = true;
+        call({ action: 'rosterSet', empId: sel.getAttribute('data-emp'), date: d, value: sel.value }).then(function (res) {
+          sel.disabled = false;
+          if (!res) return;
+          show(res.message || '', res.ok ? 'ok' : 'err');
+          loadRoster();
+        });
+      };
+    });
+  }
+
+  $('wkPrev').onclick = function () { wkStart = addDays(wkStart, -7); selDay = 0; chg = {}; renderChg(); loadRoster(); };
+  $('wkNext').onclick = function () { wkStart = addDays(wkStart, 7); selDay = 0; chg = {}; renderChg(); loadRoster(); };
+
+  function loadPending() {
+    $('pendList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+    call({ action: 'leavePending' }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) { $('pendList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; return; }
+      if (!(r.pending || []).length) { $('pendList').innerHTML = '<div class="empty">ไม่มีใบลารออนุมัติ</div>'; return; }
+      $('pendList').innerHTML = r.pending.map(function (x) {
+        return '<div class="item" data-id="' + esc(x.id) + '">' +
+          '<b>' + esc(x.name) + '</b> · ' + esc(x.type) + ' ' + x.days + ' วัน<br>' +
+          esc(x.from) + (x.to && x.to !== x.from ? ' ถึง ' + esc(x.to) : '') +
+          (x.reason ? '<br>' + esc(x.reason) : '') +
+          (x.file ? '<br><a href="' + esc(x.file) + '" target="_blank" rel="noopener">เปิดไฟล์แนบ</a>' : '') +
+          '<div class="row"><button class="okb" data-d="อนุมัติ">อนุมัติ</button>' +
+          '<button class="nob" data-d="ไม่อนุมัติ">ไม่อนุมัติ</button></div></div>';
+      }).join('');
+      Array.prototype.forEach.call($('pendList').querySelectorAll('button'), function (b) {
+        b.onclick = function () {
+          var id = b.parentNode.parentNode.getAttribute('data-id');
+          b.disabled = true;
+          show('กำลังบันทึก...', 'info');
+          call({ action: 'leaveDecide', id: id, decision: b.getAttribute('data-d') }).then(function (res) {
+            if (!res) return;
+            show(res.message || '', res.ok ? 'ok' : 'err');
+            loadPending();
+          });
+        };
+      });
+    });
+  }
+
+  $('photo').onchange = function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var max = 640, s = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      photoData = c.toDataURL('image/jpeg', 0.7);
+      URL.revokeObjectURL(url);
+      $('preview').src = photoData; $('preview').classList.remove('hide'); $('photoText').classList.add('hide');
+    };
+    img.src = url;
+  };
+
+  function getPos() {
+    return new Promise(function (res, rej) {
+      if (!navigator.geolocation) return rej(new Error('no geolocation'));
+      navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    });
+  }
+
+  $('goPunch').onclick = function () {
+    if (selfieRequired && !photoData) { show('กรุณาถ่ายรูปนาฬิกาในร้านก่อน', 'err'); return; }
+    busy(true); show('กำลังหาตำแหน่ง GPS...', 'info');
+    getPos().then(function (pos) {
+      show('กำลังบันทึก...', 'info');
+      return call({ action: 'punch', branchId: branchId, lat: pos.coords.latitude, lng: pos.coords.longitude,
+                    accuracy: pos.coords.accuracy, photo: photoData });
+    }).then(function (r) {
+      busy(false);
+      show(r.message, r.ok ? 'ok' : 'err');
+      if (r.ok) { photoData = null; $('preview').classList.add('hide'); $('photoText').classList.remove('hide'); $('photo').value = ''; }
+    }).catch(function () {
+      busy(false);
+      show('อ่านตำแหน่งไม่ได้ กรุณาเปิด Location ให้แอป LINE ในตั้งค่าของมือถือ แล้วลองใหม่', 'err');
+    });
+  };
+
+  $('goLink').onclick = function () {
+    var empId = $('emp').value, pin = $('pin').value.trim();
+    if (!empId) { show('กรุณาเลือกชื่อของคุณ', 'err'); return; }
+    if (!pin) { show('กรุณากรอก PIN', 'err'); return; }
+    if (!$('consent').checked) { show('กรุณายอมรับเงื่อนไขก่อนลงทะเบียน', 'err'); return; }
+    busy(true); show('กำลังลงทะเบียน...', 'info');
+    call({ action: 'link', branchId: branchId, empId: empId, pin: pin, consent: true }).then(function (r) {
+      busy(false); show(r.message, r.ok ? 'ok' : 'err');
+      if (r.ok) { hide('linkBox'); $('pin').value = ''; }
+      // approved at once: load the normal screen without making them reopen the link
+      if (r.ok && r.status === 'ACTIVE') {
+        call({ action: 'whoami', branchId: branchId }).then(function (w) {
+          render(w); show(r.message, 'ok');
+          $('welcomeWho').textContent = 'คุณ' + (w.name || '') + (w.branch ? ' · ' + w.branch.name : '');
+          open_('welcome'); $('welcome').scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+    }).catch(function (e) { busy(false); show('ลงทะเบียนไม่สำเร็จ: ' + e.message, 'err'); });
+  };
+
+  /* ---------- PIN reset: request, HR approves in LINE, staff sets the new PIN ---------- */
+  function checkPin() {
+    call({ action: 'pinState' }).then(function (r) {
+      if (r && r.ok && r.approved) { open_('pinBox'); $('pinBox').scrollIntoView({ behavior: 'smooth' }); }
+    }).catch(function () {});
+  }
+  function askPin() {
+    var empId = $('emp') ? $('emp').value : '';
+    busy(true); show('กำลังส่งคำขอ...', 'info');
+    call({ action: 'pinRequest', branchId: branchId, empId: empId }).then(function (r) {
+      busy(false); show(r.message, r.ok ? 'ok' : 'err'); checkPin();
+    }).catch(function (e) { busy(false); show('ส่งไม่สำเร็จ: ' + e.message, 'err'); });
+  }
+  $('forgotPin').onclick = askPin;
+  $('forgotPin2').onclick = askPin;
+  $('goPin').onclick = function () {
+    var a = $('pinNew').value.trim(), b = $('pinNew2').value.trim();
+    if (!/^\d{4}$/.test(a)) { show('PIN ต้องเป็นตัวเลข 4 หลัก', 'err'); return; }
+    if (a !== b) { show('PIN สองช่องไม่ตรงกัน', 'err'); return; }
+    busy(true); show('กำลังบันทึก...', 'info');
+    call({ action: 'pinSet', pin: a }).then(function (r) {
+      busy(false); show(r.message, r.ok ? 'ok' : 'err');
+      if (r.ok) { $('pinNew').value = ''; $('pinNew2').value = ''; hide('pinBox'); }
+    }).catch(function (e) { busy(false); show('บันทึกไม่สำเร็จ: ' + e.message, 'err'); });
+  };
+
+  $('goAdj').onclick = function () {
+    var when = $('adjWhen').value, reason = $('adjReason').value;
+    if (!when) { show('กรุณาเลือกวันและเวลา', 'err'); return; }
+    busy(true); show('กำลังส่งคำขอ...', 'info');
+    call({ action: 'adjust', branchId: branchId, type: $('adjType').value, when: when, reason: reason }).then(function (r) {
+      busy(false); show(r.message, r.ok ? 'ok' : 'err');
+      if (r.ok) $('adjReason').value = '';
+    }).catch(function (e) { busy(false); show('ส่งไม่สำเร็จ: ' + e.message, 'err'); });
+  };
+
+  start();
+</script>
+</body>
+</html>
       }).join('');
     }).catch(function () { hide('apBox'); });
   }
