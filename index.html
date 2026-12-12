@@ -80,10 +80,10 @@ table.wk td.chg{background:#fef0c7;color:#b54708;font-weight:700}
 table.wk th.lk{color:#1f3864}
 #chgBox{background:#fffaeb;border:1px solid #fedf89;border-radius:12px;padding:12px;margin-top:10px}
 #chgBox input{width:100%;margin-top:8px}
-#rmSheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.2);padding:16px;z-index:50}
+#rmSheet,#rsSheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.2);padding:16px;z-index:50}
 #rmSheet h3{margin:0 0 4px;font-size:17px}#rmSheet .why label{display:block;padding:10px;border:1px solid #e4e7ec;border-radius:10px;margin:6px 0}
 #rmSheet .why input{width:auto;padding:0}
-#rmSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
+#rmSheet .hint,#rsSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
   .pinlink { display: block; margin: 8px 0 0 auto; background: none; border: 0; color: #1f3864; font-size: 14px; text-decoration: underline; padding: 4px 0; }
 </style>
 </head>
@@ -190,7 +190,7 @@ table.wk th.lk{color:#1f3864}
       <button class="go" id="rmGo" type="button">ส่งให้ HR อนุมัติ</button>
       <button class="go alt" id="rmCancel" type="button">ยกเลิก</button>
     </div>
-    <div id="teamBox" class="hide">
+    <div id="rsSheet" class="hide"><h3>แจ้งลาออกแทนพนักงาน</h3><div><b id="rsName"></b></div><div class="hint">ส่งให้ HR อนุมัติ ชื่อยังลงเวลาได้จนถึงวันสุดท้าย</div><label for="rsDate">วันทำงานวันสุดท้าย</label><input id="rsDate" type="date"><label for="rsNote">เหตุผล</label><input id="rsNote" placeholder="เช่น ย้ายไปทำงานที่อื่น" maxlength="200"><button class="go" id="rsGo" type="button">ส่งให้ HR อนุมัติ</button><button class="go alt" id="rsCancel" type="button">ยกเลิก</button></div><div id="teamBox" class="hide">
       <select id="teamBranch" class="hide"></select>
       <div class="sec">วันนี้</div>
       <div id="todayList" class="list"><div class="empty">กำลังโหลด...</div></div>
@@ -570,20 +570,20 @@ table.wk th.lk{color:#1f3864}
           else if (p.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
           else { tag = p.status === 'ปกติ' ? 'ตรงเวลา' : p.status; cls = 'a'; }
           var rm = rmInfo.pending && rmInfo.pending[p.id] ? '<span class="st p">รอ HR อนุมัติเอาออก</span>'
-            : (rmInfo.canAsk && p.id ? '<button type="button" class="rm" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ไม่ใช่พนักงาน</button>' : '');
+            : (rmInfo.canAsk && p.id ? '<button type="button" class="rm" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ไม่ใช่พนักงาน</button><button type="button" class="rm rs" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ลาออก</button>' : '');
           return '<div class="item">' + rm + '<b>' + esc(p.name) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
             (p.inT ? '<br>เข้า ' + p.inT + (p.outT ? ' · ออก ' + p.outT : '') : '') + (p.shift ? '<br>กะ ' + esc(p.shift) : '') + '</div>';
         }).join('');
-      Array.prototype.forEach.call($('todayList').querySelectorAll('button.rm'), function (b) {
+      Array.prototype.forEach.call($('todayList').querySelectorAll('button.rm:not(.rs)'), function (b) {
         b.onclick = function () { openRemove(b.getAttribute('data-id'), b.getAttribute('data-name')); };
       });
-      if (!rmLoaded[teamBranch]) { rmLoaded[teamBranch] = 1; loadRemove(); }
+      Array.prototype.forEach.call($('todayList').querySelectorAll('button.rs'), function (b) { b.onclick = function () { openResign(b.getAttribute('data-id'), b.getAttribute('data-name')); }; }); if (!rmLoaded[teamBranch]) { rmLoaded[teamBranch] = 1; loadRemove(); }
       if (!wkStart) wkStart = monOf(r.date);
       loadRoster();
     });
   }
 
-  /* ---------- manager: ask to remove a non-employee (owner approves in LINE) ---------- */
+  var rsEmp = ''; function openResign(id, name) { rsEmp = id; $('rsName').textContent = name; $('rsDate').value = ''; $('rsNote').value = ''; open_('rsSheet'); } $('rsCancel').onclick = function () { hide('rsSheet'); }; $('rsGo').onclick = function () { if (!$('rsDate').value) { show('กรุณาเลือกวันทำงานวันสุดท้าย', 'err'); return; } if (!$('rsNote').value.trim()) { show('กรุณาเขียนเหตุผลสั้นๆ', 'err'); return; } $('rsGo').disabled = true; call({ action: 'apResignFor', empId: rsEmp, date: $('rsDate').value, note: $('rsNote').value }).then(function (r) { $('rsGo').disabled = false; if (!r) return; hide('rsSheet'); show(r.message || '', r.ok ? 'ok' : 'err'); }).catch(function (e) { $('rsGo').disabled = false; show('ส่งไม่สำเร็จ: ' + e.message, 'err'); }); };  /* ---------- manager: ask to remove a non-employee (owner approves in LINE) ---------- */
   var rmInfo = {}, rmLoaded = {}, rmEmp = '';
   function loadRemove() {
     call({ action: 'removeList', branchId: teamBranch }).then(function (r) {
