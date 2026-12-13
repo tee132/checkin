@@ -215,7 +215,7 @@ table.wk th.lk{color:#1f3864}
         <button class="go alt" id="chgClear" type="button">ล้างรายการ</button></div>
     </div>
 
-    <div id="approveBox" class="hide">
+    <div id="approveBox" class="hide"><div id="hrBox" class="hide"><div class="sec">รอ HR อนุมัติ (ขั้นสุดท้าย)</div><div id="hrList" class="list"></div></div>
       <div class="sec">ใบลา / วันหยุด</div>
       <div id="pendList" class="list"><div class="empty">กำลังโหลด...</div></div>
       <div class="sec">ขอแก้เวลา</div>
@@ -363,7 +363,7 @@ table.wk th.lk{color:#1f3864}
     if (!b) return;
     b.onclick = function () {
       selectTab(t[0]);
-      if (t[0] === 'tabApprove') { loadPending(); loadAdj(); }
+      if (t[0] === 'tabApprove') { loadPending(); loadAdj(); loadHr(); }
       if (t[0] === 'tabTeam') loadTeam();
       if (t[0] === 'tabLeave') loadLeave();
       if (t[0] === 'tabHist') { loadHistory(); loadAp(); }
@@ -539,7 +539,7 @@ table.wk th.lk{color:#1f3864}
     });
   }
 
-  /* ---------- manager: team today and shifts ---------- */
+  function loadHr() { call({ action: 'apHrList' }).then(function (r) { if (!r || !r.ok || !r.hr) { $('hrBox').classList.add('hide'); return; } $('hrBox').classList.remove('hide'); if (!(r.items || []).length) { $('hrList').innerHTML = '<div class="empty">ไม่มีคำขอรอ HR</div>'; return; } $('hrList').innerHTML = r.items.map(function (x) { return '<div class="item" data-k="' + esc(x.kind) + '" data-r="' + x.row + '"><b>' + esc(x.what) + '</b> · ' + esc(x.name) + '<br>' + esc(x.branch) + (x.text ? '<br>' + esc(x.text) : '') + (x.mgr ? '<br>ผจก. อนุมัติแล้ว: ' + esc(x.mgr) : '') + (x.wait ? '<br>' + esc(x.wait) : '') + '<div class="row"><button class="okb" data-d="อนุมัติ">อนุมัติ</button><button class="nob" data-d="ไม่อนุมัติ">ไม่อนุมัติ</button></div></div>'; }).join(''); Array.prototype.forEach.call($('hrList').querySelectorAll('button'), function (b) { b.onclick = function () { var it = b.parentNode.parentNode; b.disabled = true; show('กำลังบันทึก...', 'info'); call({ action: 'apHrDecide', kind: it.getAttribute('data-k'), row: it.getAttribute('data-r'), decision: b.getAttribute('data-d') }).then(function (res) { if (!res) return; show(res.message || '', res.ok ? 'ok' : 'err'); loadHr(); }); }; }); }); }  /* ---------- manager: team today and shifts ---------- */
 
   var teamBranch = '', wkStart = '', selDay = 0, roster = null;
   function monOf(d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return addDays(d, -((w + 6) % 7)); }
