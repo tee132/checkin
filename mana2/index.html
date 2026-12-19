@@ -52,7 +52,7 @@ textarea{min-height:90px}
 <header><button id="back" onclick="go('home')">‹</button><b id="title">Mana</b><button onclick="closeApp()">✕</button></header><div class="upd" id="upd"></div>
 <main id="main"><div class="spin"></div></main>
 <script>
-var LIFF_ID = '2013002799-hRe7uKEx';
+var LIFF_ID = '2013002799-hRe7uKEx';   // test path: opens under the check-in LIFF endpoint
 var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
 var CHECKIN = 'https://liff.line.me/2013002799-hRe7uKEx';
 var STOCK = 'https://liff.line.me/2013002799-QFtibAIb';
@@ -60,8 +60,8 @@ var OA = '@379rgljv';
 var ME = null, BR = [], EQ = [], INBOX = 0, retried = false;
 /* Speed, design A (Tee 19 Dec): the saved screen is drawn before LINE is ready. READY resolves after liff.init;
    every server call and every liff.* use waits for it. FRESH = the inbox on screen came from the server in this visit. */
-var T0 = Date.now(), TM = {};
-function tm(k) { if (TM[k] == null) TM[k] = Date.now() - T0; if (!/\/mana2\//.test(location.pathname)) return; var d = $('tmbar'); if (!d) { d = document.createElement('div'); d.id = 'tmbar'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#222;color:#9f9;font:12px monospace;padding:4px 8px;z-index:8'; document.body.appendChild(d); } d.textContent = 'ทดสอบ: ' + Object.keys(TM).map(function (x) { return x + ' ' + (TM[x] / 1000).toFixed(1) + 's'; }).join(' · '); }
+var T0 = Date.now(), TM = {}, START_Q = location.search;
+function tm(k) { if (TM[k] == null) TM[k] = Date.now() - T0; if (!/\/mana2\//.test(location.pathname) && !/[?&]tm=1/.test(START_Q)) return; var d = $('tmbar'); if (!d) { d = document.createElement('div'); d.id = 'tmbar'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#222;color:#9f9;font:12px monospace;padding:4px 8px;z-index:8'; document.body.appendChild(d); } d.textContent = 'ทดสอบ: ' + Object.keys(TM).map(function (x) { return x + ' ' + (TM[x] / 1000).toFixed(1) + 's'; }).join(' · '); }
 var readyOk, readyNo, READY = new Promise(function (a, b) { readyOk = a; readyNo = b; }), FRESH = false, BUSY = 0;
 READY.catch(function () {});
 function busy(d) { BUSY += d; var u = $('upd'); if (u) u.style.display = BUSY > 0 ? 'block' : 'none'; }
@@ -100,7 +100,7 @@ function LS(k, v) {
   } catch (e) { return null; }
 }
 var SUB = '';
-function open(url) { READY.then(function () { liff.openWindow({ url: url, external: false }); }, function () { location.href = url; }); }
+function openUrl(url) { READY.then(function () { liff.openWindow({ url: url, external: false }); }, function () { location.href = url; }); }
 function lh(id, w) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w' + (w || 300) : ''; }
 
 /* ---------- pages ---------- */
@@ -118,8 +118,8 @@ function route() {
   if (p === 'inbox') return inbox();
   if (p === 'board') return board();
   if (p === 'ask') return ask();
-  if (p === 'leave') return open(CHECKIN + '?tab=Leave');
-  if (p === 'team') return open(CHECKIN + '?tab=Team');
+  if (p === 'leave') return openUrl(CHECKIN + '?tab=Leave');
+  if (p === 'team') return openUrl(CHECKIN + '?tab=Team');
   return home();
 }
 function tile(i, t, onclick, red, badge) {
@@ -129,16 +129,16 @@ function home() {
   $('title').textContent = 'Mana';
   var r = ME.role, ib = INBOX ? INBOX : '';
   var top = {
-    staff: [tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('📦', 'สต็อก', "open(STOCK)"), tile('📋', 'เรื่องของฉัน', "go('mine')"),
+    staff: [tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('📦', 'สต็อก', "openUrl(STOCK)"), tile('📋', 'เรื่องของฉัน', "go('mine')"),
       tile('📝', 'ลา / แลกกะ', "go('leave')"), tile('🚨', 'ด่วน / อันตราย', "go('report',{type:'sos'})", 1), tile('💬', 'ถาม Mana', "go('ask')")],
     mgr: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📋', 'เรื่องของสาขา', "go('mine',{scope:'branch'})"), tile('👥', 'ทีมวันนี้', "go('team')"),
-      tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('📦', 'สต็อก', "open(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")],
+      tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('📦', 'สต็อก', "openUrl(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")],
     hr: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('👥', 'เรื่อง HR', "go('mine',{scope:'branch'})"), tile('👥', 'ทีมวันนี้', "go('team')"),
-      tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('📝', 'ลา / แลกกะ', "go('leave')"), tile('💬', 'ถาม Mana', "go('ask')")],
+      tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('📝', 'ลา / แลกกะ', "go('leave')"), tile('💬', 'ถาม Mana', "go('ask')")],
     tech: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📋', 'งานของฉัน', "go('mine')"), tile('👷', 'งานช่าง', "go('board')"),
-      tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('🚨', 'ด่วน / อันตราย', "go('report',{type:'sos'})", 1), tile('💬', 'ถาม Mana', "go('ask')")],
+      tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('🚨', 'ด่วน / อันตราย', "go('report',{type:'sos'})", 1), tile('💬', 'ถาม Mana', "go('ask')")],
     owner: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📄', 'ใบงานทั้งหมด', "go('mine',{scope:'all'})"), tile('👷', 'งานช่าง', "go('board')"),
-      tile('👥', 'ทีมวันนี้', "go('team')"), tile('📦', 'สต็อก', "open(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")]
+      tile('👥', 'ทีมวันนี้', "go('team')"), tile('📦', 'สต็อก', "openUrl(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")]
   }[r] || [];
   var rep = Object.keys(TYPES).map(function (k) { return tile(TYPES[k].t.split(' ')[0], TYPES[k].t.replace(/^\S+\s/, ''), "go('report',{type:'" + k + "'})", k === 'sos'); });
   $('main').innerHTML = '<div class="hello">สวัสดี คุณ' + h(ME.name) + ' · ' + h(ME.homeName) + '</div><div class="grid">' + top.join('') + '</div>' +
@@ -157,8 +157,8 @@ function chips(name, list, color) {
 function pick(name, el) {
   Array.prototype.forEach.call($('c_' + name).children, function (c) { c.classList.remove('on'); });
   el.classList.add('on'); F[name] = el.getAttribute('data-v');
-  if (name === 'topic' && /ลา|แลกกะ/.test(F.topic)) { toast('ลา / แลกกะ ทำในแอปลงเวลา กำลังเปิด...'); setTimeout(function () { open(CHECKIN + '?tab=Leave'); }, 700); }
-  if (name === 'topic' && /PIN/.test(F.topic)) { toast('ขอตั้ง PIN ใหม่ ทำในแอปลงเวลา กำลังเปิด...'); setTimeout(function () { open(CHECKIN); }, 700); }
+  if (name === 'topic' && /ลา|แลกกะ/.test(F.topic)) { toast('ลา / แลกกะ ทำในแอปลงเวลา กำลังเปิด...'); setTimeout(function () { openUrl(CHECKIN + '?tab=Leave'); }, 700); }
+  if (name === 'topic' && /PIN/.test(F.topic)) { toast('ขอตั้ง PIN ใหม่ ทำในแอปลงเวลา กำลังเปิด...'); setTimeout(function () { openUrl(CHECKIN); }, 700); }
 }
 function photosBox(req) {
   return '<label class="l">' + (req ? 'รูป (ต้องมีอย่างน้อย 1 รูป)' : 'รูป (ถ้ามี)') + '</label><div class="ph" id="ph"></div>';
@@ -251,7 +251,7 @@ function itemCard(it) {
     '<div>' + h(it.detail) + '</div><div class="trk">' + bars + '</div>' +
     '<div class="sub">' + h(it.status) + (it.pic ? ' · ' + h(it.pic) : '') + ' · ' + h(it.branch) + ' · ' + h(it.no) + '</div>' +
     (it.late ? '<div class="late">⏰ เลยเวลาแล้ว (ควรเสร็จ ' + h(it.due) + ')</div>' : it.due && it.open ? '<div class="sub">ควรเสร็จก่อน ' + h(it.due) + '</div>' : '') +
-    (it.link ? '<div class="acts"><button class="go" onclick="open(\'' + it.link + '\')">📄 ดูใบงานเต็ม</button></div>' : '') + '</div>';
+    (it.link ? '<div class="acts"><button class="go" onclick="openUrl(\'' + it.link + '\')">📄 ดูใบงานเต็ม</button></div>' : '') + '</div>';
 }
 var MINE = [], MTAB = 'open';
 function mine(scope) {
@@ -344,7 +344,7 @@ function boxCard(x, i) {
   else if (x.kind === 'assign') acts = '<select id="as' + idx + '" style="flex:2">' + x.cands.map(function (c) { return '<option value="' + h(c.id) + '">' + h(c.name) + '</option>'; }).join('') + '</select><button class="ok" onclick="act(' + idx + ',{a:\'pic\',n:\'' + x.no + '\',e:$(\'as' + idx + '\').value})">ส่งงาน</button>';
   else acts = (x.acts || []).map(function (a, j) { return '<button class="' + (a.ok ? 'ok' : '') + '" onclick="act(' + idx + ',BOX[' + idx + '].acts[' + j + '])">' + h(a.label) + '</button>'; }).join('');
   if (!FRESH) acts = acts.replace(/<button /g, '<button disabled ').replace(/<select /g, '<select disabled ');
-  if (x.link) acts += '<button class="go" onclick="open(\'' + x.link + '\')">📄 ใบงาน</button>';
+  if (x.link) acts += '<button class="go" onclick="openUrl(\'' + x.link + '\')">📄 ใบงาน</button>';
   return '<div class="card it">' + (x.photo ? '<div class="thumb" style="background-image:url(' + lh(x.photo, 200) + ')"></div>' : '') +
     '<span class="pill t-' + (x.lane === 'app' ? 'app' : x.lane) + '">' + ({ repair: '🔧 ซ่อม', hr: '👥 HR', app: '📱 แอป' })[x.lane] + '</span> <b>' + h(x.title) + '</b>' +
     '<div>' + h(x.text) + '</div><div class="sub">' + h(x.sub || '') + '</div>' + (x.late ? '<div class="late">⏰ เลยเวลาแล้ว</div>' : '') +
