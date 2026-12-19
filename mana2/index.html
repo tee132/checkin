@@ -60,6 +60,8 @@ var OA = '@379rgljv';
 var ME = null, BR = [], EQ = [], INBOX = 0, retried = false;
 /* Speed, design A (Tee 19 Dec): the saved screen is drawn before LINE is ready. READY resolves after liff.init;
    every server call and every liff.* use waits for it. FRESH = the inbox on screen came from the server in this visit. */
+var T0 = Date.now(), TM = {};
+function tm(k) { if (TM[k] == null) TM[k] = Date.now() - T0; if (!/\/mana2\//.test(location.pathname)) return; var d = $('tmbar'); if (!d) { d = document.createElement('div'); d.id = 'tmbar'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#222;color:#9f9;font:12px monospace;padding:4px 8px;z-index:8'; document.body.appendChild(d); } d.textContent = 'ทดสอบ: ' + Object.keys(TM).map(function (x) { return x + ' ' + (TM[x] / 1000).toFixed(1) + 's'; }).join(' · '); }
 var readyOk, readyNo, READY = new Promise(function (a, b) { readyOk = a; readyNo = b; }), FRESH = false, BUSY = 0;
 READY.catch(function () {});
 function busy(d) { BUSY += d; var u = $('upd'); if (u) u.style.display = BUSY > 0 ? 'block' : 'none'; }
@@ -286,6 +288,7 @@ function boot() {
   BOOTING = call('manaBoot', {}).then(function (r) {
     BOOTING = null;
     if (!r.ok && !r.user && /ไม่รู้จักคำสั่ง/.test(r.message || '')) { OLD_API = true; return bootOld(); }
+    tm('ข้อมูล');
     if (!r.ok) return r;
     var changed = !ME || JSON.stringify(ME) !== JSON.stringify(r.user);
     setMe(r); LS('me', { ok: true, user: r.user, branches: r.branches, eq: r.eq });
@@ -402,7 +405,7 @@ function wipe() { ME = null; BR = []; EQ = []; PART = { mana: [], leave: [], adj
   SUB = lastSub();
   var c = SUB ? LS('me') : null, p = SUB ? LS('part') : null;
   if (p) { PART = p; joinBox(); }
-  if (c && c.user) { setMe(c); route(); }
+  if (c && c.user) { setMe(c); route(); tm('จอ'); }
   var s = document.createElement('script');
   s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
   s.onerror = function () { readyNo(new Error('sdk')); if (!ME) fail({ message: 'โหลด LINE ไม่สำเร็จ ตรวจสัญญาณแล้วเปิดใหม่อีกครั้ง' }); };
@@ -416,7 +419,7 @@ function wipe() { ME = null; BR = []; EQ = []; PART = { mana: [], leave: [], adj
         if (p2) { PART = p2; joinBox(); }
         if (c2 && c2.user) { setMe(c2); route(); } else if (had) spin();
       }
-      STARTED = true; readyOk();
+      STARTED = true; readyOk(); tm('LINE');
       return boot().then(function (r) { if (r && !r.ok && !ME) fail(r); });
     }).catch(function (e) { readyNo(e); if (!ME) fail({ message: 'เปิดใน LINE ไม่สำเร็จ ' + (e && e.message || '') }); });
   };
