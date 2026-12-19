@@ -73,6 +73,15 @@ function call(action, extra) {
       return r || {};
     });
 }
+/* Speed (Tee 19 Dec): show the last saved copy at once, then refresh from the server. */
+function LS(k, v) {
+  try {
+    var key = 'mana_' + (SUB || '') + '_' + k;
+    if (v === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch (e) { return null; }
+}
+var SUB = '';
 function open(url) { liff.openWindow({ url: url, external: false }); }
 function lh(id, w) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w' + (w || 300) : ''; }
 
@@ -229,8 +238,13 @@ function itemCard(it) {
 var MINE = [], MTAB = 'open';
 function mine(scope) {
   $('title').textContent = scope === 'all' ? '📄 ใบงานทั้งหมด' : scope === 'branch' ? (ME.role === 'hr' ? '👥 เรื่อง HR' : '📋 เรื่องของสาขา') : '📋 เรื่องของฉัน';
-  spin();
-  call('manaMine', { scope: scope }).then(function (r) { if (!r.ok) return fail(r); MINE = r.items || []; drawMine(); });
+  var c = LS('mine_' + scope);
+  if (c) { MINE = c; drawMine(); } else spin();
+  call('manaMine', { scope: scope }).then(function (r) {
+    if (!r.ok) return c ? null : fail(r);
+    MINE = r.items || []; LS('mine_' + scope, MINE);
+    if (q('p') === 'mine' && (q('scope') || 'mine') === scope) drawMine();
+  });
 }
 function drawMine() {
   var o = MINE.filter(function (x) { return x.open; }), c = MINE.filter(function (x) { return !x.open; }), list = MTAB === 'open' ? o : c;
@@ -241,14 +255,20 @@ function drawMine() {
 
 /* ---------- waiting on me ---------- */
 var BOX = [], LANE = 'all';
+var PART = { mana: [], leave: [], adj: [], hrap: [] };
+function joinBox() { BOX = PART.leave.concat(PART.adj, PART.hrap, PART.mana); INBOX = BOX.length; LS('part', PART); }
+function onBoxChange() { joinBox(); var p = q('p') || 'home'; if (p === 'inbox') drawBox(); else if (p === 'home') home(); }
+function loadBox() {
+  call('manaInbox', {}).then(function (r) { if (r.ok) { PART.mana = r.items || []; onBoxChange(); } }).catch(function () {});
+  if (!ME || ME.role === 'staff') return;
+  call('leavePending', {}).then(function (r) { PART.leave = (r.pending || []).map(function (x) { return { kind: 'leave', lane: 'hr', key: x.id, title: 'ขอ' + x.type + ' ' + x.days + ' วัน', text: x.name + ' · ' + x.from + (x.to && x.to !== x.from ? ' ถึง ' + x.to : ''), sub: x.reason || '' }; }); onBoxChange(); }).catch(function () {});
+  call('adjPending', {}).then(function (r) { PART.adj = (r.pending || []).map(function (x) { return { kind: 'adj', lane: 'hr', key: x.id, title: 'ขอแก้เวลา: ' + x.type, text: x.name + ' · ' + x.when, sub: x.reason || '' }; }); onBoxChange(); }).catch(function () {});
+  call('apHrList', {}).then(function (r) { PART.hrap = (r.items || []).map(function (x) { return { kind: 'hrap', lane: 'hr', key: x.kind + '|' + x.row, title: x.what, text: x.name + ' · ' + x.branch, sub: (x.mgr ? 'ผจก. อนุมัติแล้ว: ' + x.mgr + ' · ' : '') + (x.text || '') }; }); onBoxChange(); }).catch(function () {});
+}
 function inbox() {
-  $('title').textContent = '✅ รอคุณ'; spin();
-  var hr = [];
-  var p1 = call('manaInbox', {}).then(function (r) { return r.ok ? r.items : []; });
-  var p2 = call('leavePending', {}).then(function (r) { (r.pending || []).forEach(function (x) { hr.push({ kind: 'leave', lane: 'hr', key: x.id, title: 'ขอ' + x.type + ' ' + x.days + ' วัน', text: x.name + ' · ' + x.from + (x.to && x.to !== x.from ? ' ถึง ' + x.to : ''), sub: x.reason || '' }); }); }).catch(function () {});
-  var p3 = call('adjPending', {}).then(function (r) { (r.pending || []).forEach(function (x) { hr.push({ kind: 'adj', lane: 'hr', key: x.id, title: 'ขอแก้เวลา: ' + x.type, text: x.name + ' · ' + x.when, sub: x.reason || '' }); }); }).catch(function () {});
-  var p4 = call('apHrList', {}).then(function (r) { (r.items || []).forEach(function (x) { hr.push({ kind: 'hrap', lane: 'hr', key: x.kind + '|' + x.row, title: x.what, text: x.name + ' · ' + x.branch, sub: (x.mgr ? 'ผจก. อนุมัติแล้ว: ' + x.mgr + ' · ' : '') + (x.text || '') }); }); }).catch(function () {});
-  Promise.all([p1, p2, p3, p4]).then(function (a) { BOX = hr.concat(a[0] || []); drawBox(); });
+  $('title').textContent = '✅ รอคุณ';
+  if (BOX.length) drawBox(); else spin();
+  loadBox();
 }
 function drawBox() {
   var n = function (l) { return BOX.filter(function (x) { return l === 'all' || x.lane === l; }).length; };
@@ -268,31 +288,35 @@ function boxCard(x, i) {
     '<div>' + h(x.text) + '</div><div class="sub">' + h(x.sub || '') + '</div>' + (x.late ? '<div class="late">⏰ เลยเวลาแล้ว</div>' : '') +
     '<div class="acts">' + acts + '</div></div>';
 }
-function done(idx, r) {
+function done(x, r) {
   toast((r && r.message) || 'บันทึกแล้ว');
-  if (r && r.ok !== false) { BOX.splice(idx, 1); INBOX = Math.max(0, INBOX - 1); drawBox(); }
+  if (r && r.ok !== false) { Object.keys(PART).forEach(function (k) { PART[k] = PART[k].filter(function (y) { return y !== x; }); }); onBoxChange(); }
 }
 function act(idx, a) {
-  var b = { a: a.a, n: a.n, p: a.p, e: a.e };
-  call('manaAct', b).then(function (r) { done(idx, r); });
+  var x = BOX[idx], b = { a: a.a, n: a.n, p: a.p, e: a.e };
+  call('manaAct', b).then(function (r) { done(x, r); });
 }
 function hrDo(idx, dec) {
   var x = BOX[idx], p;
   if (x.kind === 'leave') p = call('leaveDecide', { id: x.key, decision: dec });
   else if (x.kind === 'adj') p = call('adjDecide', { id: x.key, decision: dec });
   else p = call('apHrDecide', { kind: x.key.split('|')[0], row: x.key.split('|')[1], decision: dec });
-  p.then(function (r) { done(idx, r); });
+  p.then(function (r) { done(x, r); });
 }
 
 /* ---------- technicians board ---------- */
 function board() {
-  $('title').textContent = '👷 งานช่าง'; spin();
+  $('title').textContent = '👷 งานช่าง';
+  var c = LS('board'); if (c) drawBoard(c); else spin();
   call('manaBoard', {}).then(function (r) {
-    if (!r.ok) return fail(r);
+    if (!r.ok) return c ? null : fail(r);
+    LS('board', r); if (q('p') === 'board') drawBoard(r);
+  });
+}
+function drawBoard(r) {
     $('main').innerHTML = (r.groups || []).map(function (g) {
       return '<h3>' + (g.tech ? '👷 ' + h(g.tech) : '⚠️ ยังไม่มีช่าง') + ' · ' + g.items.length + ' งาน</h3>' + g.items.map(itemCard).join('');
     }).join('') || '<div class="empty">ไม่มีงานซ่อมค้าง 🎉</div>';
-  });
 }
 
 /* ---------- ask Mana ---------- */
@@ -310,12 +334,19 @@ function sendAsk() {
 }
 
 function fail(r) { $('main').innerHTML = '<div class="empty">' + h((r && r.message) || 'เปิดไม่สำเร็จ') + '</div>'; }
+function setMe(r) { ME = r.user; BR = r.branches || []; EQ = r.eq || []; }
 liff.init({ liffId: LIFF_ID }).then(function () {
   if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  try { SUB = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) { SUB = ''; }
+  var c = LS('me'), p = LS('part');
+  if (p) { PART = p; joinBox(); }
+  if (c) { setMe(c); route(); }
   return call('manaMe', {}).then(function (r) {
-    if (!r.ok) return fail(r);
-    ME = r.user; BR = r.branches || []; EQ = r.eq || []; INBOX = r.inbox || 0;
-    route();
+    if (!r.ok) return c ? null : fail(r);
+    var changed = !c || JSON.stringify(c.user) !== JSON.stringify(r.user);
+    setMe(r); LS('me', r);
+    if (changed) route();
+    loadBox();
   });
 }).catch(function (e) { fail({ message: 'เปิดใน LINE ไม่สำเร็จ ' + (e && e.message || '') }); });
 </script></body></html>
