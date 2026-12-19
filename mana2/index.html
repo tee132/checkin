@@ -246,12 +246,24 @@ function sendReport(extra) {
 /* ---------- my items ---------- */
 var STEPS = ['ใหม่', 'มอบหมายแล้ว', 'กำลังทำ', 'เสร็จแล้ว'];
 function stepOf(it) { if (!it.open) return 4; if (/กำลัง|รับงาน|รอ/.test(it.status) || it.accepted) return 3; if (it.pic) return 2; return 1; }
+/* report date for ticket cards (Tee 19 Dec): "19 ธ.ค. 69 10:21"; unknown formats shown as they come */
+var TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function thDate(v) {
+  var t = String(v || '').trim(), m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/), y, mo, d, hh, mm;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; hh = m[4]; mm = m[5]; }
+  else if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:,?\s+(\d{1,2}):(\d{2}))?/))) { d = +m[1]; mo = +m[2]; y = +m[3]; hh = m[4]; mm = m[5]; }
+  else return t;
+  if (mo < 1 || mo > 12) return t;
+  var be = y < 2400 ? y + 543 : y;
+  return d + ' ' + TH_MON[mo - 1] + ' ' + String(be).slice(-2) + (hh != null ? ' ' + ('0' + hh).slice(-2) + ':' + mm : '');
+}
 function itemCard(it) {
   var s = stepOf(it), bars = ''; for (var i = 1; i <= 4; i++) bars += '<i class="' + (i <= s ? 'y' : '') + '"></i>';
   return '<div class="card it">' + (it.photo ? '<img class="thumb" loading="lazy" alt="" src="' + lh(it.photo, 200) + '">' : '') +
     '<span class="pill t-' + it.type + '">' + ({ repair: '🔧 ซ่อม', hr: '👥 HR', app: '📱 แอป', stock: '📦 สต็อก' })[it.type] + '</span> <b>' + h(it.eq || '') + '</b>' +
     '<div>' + h(it.detail) + '</div><div class="trk">' + bars + '</div>' +
     '<div class="sub">' + h(it.status) + (it.pic ? ' · ' + h(it.pic) : '') + ' · ' + h(it.branch) + ' · ' + h(it.no) + '</div>' +
+    (it.at ? '<div class="sub">📅 แจ้งเมื่อ ' + h(thDate(it.at)) + '</div>' : '') +
     (it.late ? '<div class="late">⏰ เลยเวลาแล้ว (ควรเสร็จ ' + h(it.due) + ')</div>' : it.due && it.open ? '<div class="sub">ควรเสร็จก่อน ' + h(it.due) + '</div>' : '') +
     (it.link ? '<div class="acts"><button class="go" onclick="openUrl(\'' + it.link + '\')">📄 ดูใบงานเต็ม</button></div>' : '') + '</div>';
 }
