@@ -2,6 +2,10 @@
 <html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mana</title>
+<link rel="preconnect" href="https://static.line-scdn.net">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preload" as="script" href="https://static.line-scdn.net/liff/edge/2/sdk.js">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",sans-serif;background:#f3f5f4;color:#222;font-size:15px}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 14px;color:#fff;background:#34495e}
@@ -41,11 +45,12 @@ textarea{min-height:90px}
 .empty{text-align:center;color:#888;padding:30px 10px}
 .toast{position:fixed;left:12px;right:12px;bottom:18px;background:#222;color:#fff;border-radius:12px;padding:12px;font-size:14px;z-index:9;text-align:center}
 .spin{margin:40px auto;width:34px;height:34px;border:4px solid #ccd;border-top-color:#34495e;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.upd{position:fixed;top:0;left:0;right:0;height:3px;z-index:6;background:linear-gradient(90deg,#06c755 30%,#fff8 50%,#06c755 70%);background-size:200% 100%;animation:u 1.1s linear infinite;display:none}@keyframes u{to{background-position:-200% 0}}
+.acts button:disabled{opacity:.45}
 .big{font-size:44px;text-align:center;margin:20px 0 4px}
 </style></head><body>
-<header><button id="back" onclick="go('home')">‹</button><b id="title">Mana</b><button onclick="liff.closeWindow()">✕</button></header>
+<header><button id="back" onclick="go('home')">‹</button><b id="title">Mana</b><button onclick="closeApp()">✕</button></header><div class="upd" id="upd"></div>
 <main id="main"><div class="spin"></div></main>
-<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 var LIFF_ID = '2013002799-hRe7uKEx';
 var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
@@ -53,6 +58,14 @@ var CHECKIN = 'https://liff.line.me/2013002799-hRe7uKEx';
 var STOCK = 'https://liff.line.me/2013002799-QFtibAIb';
 var OA = '@379rgljv';
 var ME = null, BR = [], EQ = [], INBOX = 0, retried = false;
+/* Speed, design A (Tee 19 Dec): the saved screen is drawn before LINE is ready. READY resolves after liff.init;
+   every server call and every liff.* use waits for it. FRESH = the inbox on screen came from the server in this visit. */
+var T0 = Date.now(), TM = {};
+function tm(k) { if (TM[k] == null) TM[k] = Date.now() - T0; if (!/\/mana2\//.test(location.pathname)) return; var d = $('tmbar'); if (!d) { d = document.createElement('div'); d.id = 'tmbar'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#222;color:#9f9;font:12px monospace;padding:4px 8px;z-index:8'; document.body.appendChild(d); } d.textContent = 'ทดสอบ: ' + Object.keys(TM).map(function (x) { return x + ' ' + (TM[x] / 1000).toFixed(1) + 's'; }).join(' · '); }
+var readyOk, readyNo, READY = new Promise(function (a, b) { readyOk = a; readyNo = b; }), FRESH = false, BUSY = 0;
+READY.catch(function () {});
+function busy(d) { BUSY += d; var u = $('upd'); if (u) u.style.display = BUSY > 0 ? 'block' : 'none'; }
+function closeApp() { try { liff.closeWindow(); } catch (e) { history.back(); } }
 var TYPES = {
   repair: { t: '🔧 แจ้งซ่อม', c: '#d35400' }, sos: { t: '🚨 ด่วน / อันตราย', c: '#c0392b' },
   hr: { t: '👥 ติดต่อ HR', c: '#8e44ad' }, app: { t: '📱 แอปมีปัญหา', c: '#2980b9' },
@@ -65,13 +78,18 @@ function spin() { $('main').innerHTML = '<div class="spin"></div>'; }
 function q(k) { return new URLSearchParams(location.search).get(k) || ''; }
 function call(action, extra) {
   var body = extra && !extra.data && action.indexOf('mana') !== 0 ? extra : { data: extra || {} };
-  body.action = action; body.idToken = liff.getIDToken();
-  return fetch(API_URL, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
-    .then(function (r) { return r.json(); })
+  body.action = action;
+  busy(1);
+  var p = READY.then(function () {
+    body.idToken = liff.getIDToken();
+    return fetch(API_URL, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+  }).then(function (r) { return r.json(); })
     .then(function (r) {
       if (r && r.expired && !retried) { retried = true; liff.logout(); liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
       return r || {};
     });
+  p.then(function () { busy(-1); }, function () { busy(-1); });
+  return p;
 }
 /* Speed (Tee 19 Dec): show the last saved copy at once, then refresh from the server. */
 function LS(k, v) {
@@ -82,7 +100,7 @@ function LS(k, v) {
   } catch (e) { return null; }
 }
 var SUB = '';
-function open(url) { liff.openWindow({ url: url, external: false }); }
+function open(url) { READY.then(function () { liff.openWindow({ url: url, external: false }); }, function () { location.href = url; }); }
 function lh(id, w) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w' + (w || 300) : ''; }
 
 /* ---------- pages ---------- */
@@ -175,7 +193,7 @@ function brSelect() {
 }
 function report(type) {
   var T = TYPES[type] || TYPES.repair, c = T.c, x = '';
-  F = { type: type, photos: [] };
+  F = { type: type, photos: [], rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
   $('title').textContent = T.t;
   if (type === 'repair' || type === 'sos') {
     if (type === 'sos') x += '<div class="sos">ถ้ามีคนเจ็บ ไฟไหม้ แก๊สรั่ว หรือไฟดูด ออกจากจุดนั้นก่อน แล้วโทรเลย<br><a href="tel:1669">🚑 1669</a><a href="tel:199">🚒 199</a><br>จากนั้นกรอกสั้นๆ Mana จะแจ้งหัวหน้าช่าง ผู้บริหาร และผู้จัดการทุกคนทันที</div>';
@@ -203,7 +221,7 @@ function report(type) {
 }
 function sendReport(extra) {
   var d = { type: F.type, branch: $('br') ? $('br').value : ME.home, eq: F.eq, lv: F.type === 'sos' ? 'D' : F.lv, topic: F.topic,
-    blocked: F.blocked, text: ($('tx') || {}).value || '', photos: F.photos };
+    blocked: F.blocked, text: ($('tx') || {}).value || '', photos: F.photos, rid: F.rid };
   Object.keys(extra || {}).forEach(function (k) { d[k] = extra[k]; });
   if ((F.type === 'repair' || F.type === 'sos') && !d.eq) return toast('เลือกว่าอะไรเสียก่อน');
   if (F.type === 'repair' && !d.lv) return toast('เลือกความด่วนก่อน');
@@ -219,7 +237,7 @@ function sendReport(extra) {
     }
     if (!r.ok) { $('send').disabled = false; $('send').textContent = 'ส่งเรื่อง'; return toast(r.message || 'ส่งไม่สำเร็จ'); }
     $('main').innerHTML = '<div class="card"><div class="big">✅</div><h3 style="text-align:center">ส่งเรื่องแล้ว</h3><p class="note" style="text-align:center">เลขที่ <b>' + h(r.no) + '</b><br>' +
-      h((r.message || '').split('\n').slice(2).join(' ')) + '</p><button class="btn" onclick="go(\'mine\')">ดูเรื่องของฉัน</button><button class="btn ghost" onclick="liff.closeWindow()">ปิด</button></div>';
+      h((r.message || '').split('\n').slice(2).join(' ')) + '</p><button class="btn" onclick="go(\'mine\')">ดูเรื่องของฉัน</button><button class="btn ghost" onclick="closeApp()">ปิด</button></div>';
   }).catch(function () { $('send').disabled = false; $('send').textContent = 'ส่งเรื่อง'; toast('สัญญาณหลุด กดส่งอีกครั้ง'); });
 }
 
@@ -258,17 +276,60 @@ var BOX = [], LANE = 'all';
 var PART = { mana: [], leave: [], adj: [], hrap: [] };
 function joinBox() { BOX = PART.leave.concat(PART.adj, PART.hrap, PART.mana); INBOX = BOX.length; LS('part', PART); }
 function onBoxChange() { joinBox(); var p = q('p') || 'home'; if (p === 'inbox') drawBox(); else if (p === 'home') home(); }
+function mapLeave(x) { return { kind: 'leave', lane: 'hr', key: x.id, title: 'ขอ' + x.type + ' ' + x.days + ' วัน', text: x.name + ' · ' + x.from + (x.to && x.to !== x.from ? ' ถึง ' + x.to : ''), sub: x.reason || '' }; }
+function mapAdj(x) { return { kind: 'adj', lane: 'hr', key: x.id, title: 'ขอแก้เวลา: ' + x.type, text: x.name + ' · ' + x.when, sub: x.reason || '' }; }
+function mapHrap(x) { return { kind: 'hrap', lane: 'hr', key: x.kind + '|' + x.row, title: x.what, text: x.name + ' · ' + x.branch, sub: (x.mgr ? 'ผจก. อนุมัติแล้ว: ' + x.mgr + ' · ' : '') + (x.text || '') }; }
+/* One start-up call (manaBoot) brings the person, role, branches and the whole inbox. An older server that does not
+   know manaBoot gets the old separate calls instead. */
+var BOOTING = null, OLD_API = false;
+function boot() {
+  if (OLD_API) { loadBox(); return Promise.resolve({ ok: true, old: true }); }
+  if (BOOTING) return BOOTING;
+  BOOTING = call('manaBoot', {}).then(function (r) {
+    BOOTING = null;
+    if (!r.ok && !r.user && /ไม่รู้จักคำสั่ง/.test(r.message || '')) { OLD_API = true; return bootOld(); }
+    tm('ข้อมูล');
+    if (!r.ok) return r;
+    var changed = !ME || JSON.stringify(ME) !== JSON.stringify(r.user);
+    setMe(r); LS('me', { ok: true, user: r.user, branches: r.branches, eq: r.eq });
+    var ib = r.inbox;
+    if (!ib) loadBox();
+    else {
+      PART.mana = ib.mana || [];
+      if (ib.leave) { PART.leave = ib.leave.map(mapLeave); PART.adj = (ib.adj || []).map(mapAdj); PART.hrap = (ib.hrap || []).map(mapHrap); } else loadHr();
+      FRESH = true; joinBox();
+    }
+    var p = q('p') || 'home';
+    if (p === 'inbox') drawBox(); else if (p === 'home' || changed) route();
+    return r;
+  }, function (e) { BOOTING = null; throw e; });
+  return BOOTING;
+}
+function bootOld() {
+  return call('manaMe', {}).then(function (r) {
+    if (!r.ok) return r;
+    var changed = !ME || JSON.stringify(ME) !== JSON.stringify(r.user);
+    setMe(r); LS('me', r);
+    if (changed) route();
+    loadBox();
+    return r;
+  });
+}
 function loadBox() {
-  call('manaInbox', {}).then(function (r) { if (r.ok) { PART.mana = r.items || []; onBoxChange(); } }).catch(function () {});
+  call('manaInbox', {}).then(function (r) { if (r.ok) { PART.mana = r.items || []; FRESH = true; onBoxChange(); } }).catch(function () {});
+  loadHr();
+}
+/* Leave, time-fix and HR approvals still come from the check-in app's own actions (managers and above only). */
+function loadHr() {
   if (!ME || ME.role === 'staff') return;
-  call('leavePending', {}).then(function (r) { PART.leave = (r.pending || []).map(function (x) { return { kind: 'leave', lane: 'hr', key: x.id, title: 'ขอ' + x.type + ' ' + x.days + ' วัน', text: x.name + ' · ' + x.from + (x.to && x.to !== x.from ? ' ถึง ' + x.to : ''), sub: x.reason || '' }; }); onBoxChange(); }).catch(function () {});
-  call('adjPending', {}).then(function (r) { PART.adj = (r.pending || []).map(function (x) { return { kind: 'adj', lane: 'hr', key: x.id, title: 'ขอแก้เวลา: ' + x.type, text: x.name + ' · ' + x.when, sub: x.reason || '' }; }); onBoxChange(); }).catch(function () {});
-  call('apHrList', {}).then(function (r) { PART.hrap = (r.items || []).map(function (x) { return { kind: 'hrap', lane: 'hr', key: x.kind + '|' + x.row, title: x.what, text: x.name + ' · ' + x.branch, sub: (x.mgr ? 'ผจก. อนุมัติแล้ว: ' + x.mgr + ' · ' : '') + (x.text || '') }; }); onBoxChange(); }).catch(function () {});
+  call('leavePending', {}).then(function (r) { PART.leave = (r.pending || []).map(mapLeave); onBoxChange(); }).catch(function () {});
+  call('adjPending', {}).then(function (r) { PART.adj = (r.pending || []).map(mapAdj); onBoxChange(); }).catch(function () {});
+  call('apHrList', {}).then(function (r) { PART.hrap = (r.items || []).map(mapHrap); onBoxChange(); }).catch(function () {});
 }
 function inbox() {
   $('title').textContent = '✅ รอคุณ';
   if (BOX.length) drawBox(); else spin();
-  loadBox();
+  if (STARTED) boot().catch(function () {});
 }
 function drawBox() {
   var n = function (l) { return BOX.filter(function (x) { return l === 'all' || x.lane === l; }).length; };
@@ -282,6 +343,7 @@ function boxCard(x, i) {
   if (x.kind === 'leave' || x.kind === 'adj' || x.kind === 'hrap') acts = '<button class="ok" onclick="hrDo(' + idx + ',\'อนุมัติ\')">อนุมัติ</button><button onclick="hrDo(' + idx + ',\'ไม่อนุมัติ\')">ไม่อนุมัติ</button>';
   else if (x.kind === 'assign') acts = '<select id="as' + idx + '" style="flex:2">' + x.cands.map(function (c) { return '<option value="' + h(c.id) + '">' + h(c.name) + '</option>'; }).join('') + '</select><button class="ok" onclick="act(' + idx + ',{a:\'pic\',n:\'' + x.no + '\',e:$(\'as' + idx + '\').value})">ส่งงาน</button>';
   else acts = (x.acts || []).map(function (a, j) { return '<button class="' + (a.ok ? 'ok' : '') + '" onclick="act(' + idx + ',BOX[' + idx + '].acts[' + j + '])">' + h(a.label) + '</button>'; }).join('');
+  if (!FRESH) acts = acts.replace(/<button /g, '<button disabled ').replace(/<select /g, '<select disabled ');
   if (x.link) acts += '<button class="go" onclick="open(\'' + x.link + '\')">📄 ใบงาน</button>';
   return '<div class="card it">' + (x.photo ? '<div class="thumb" style="background-image:url(' + lh(x.photo, 200) + ')"></div>' : '') +
     '<span class="pill t-' + (x.lane === 'app' ? 'app' : x.lane) + '">' + ({ repair: '🔧 ซ่อม', hr: '👥 HR', app: '📱 แอป' })[x.lane] + '</span> <b>' + h(x.title) + '</b>' +
@@ -329,24 +391,38 @@ function ask() {
 }
 function sendAsk() {
   var t = $('aq').value.trim(); if (!t) return toast('พิมพ์คำถามก่อน');
-  liff.sendMessages([{ type: 'text', text: t }]).then(function () { liff.closeWindow(); })
+  READY.then(function () { return liff.sendMessages([{ type: 'text', text: t }]); }).then(function () { liff.closeWindow(); })
     .catch(function () { location.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(OA) + '/?' + encodeURIComponent(t); });
 }
 
 function fail(r) { $('main').innerHTML = '<div class="empty">' + h((r && r.message) || 'เปิดไม่สำเร็จ') + '</div>'; }
 function setMe(r) { ME = r.user; BR = r.branches || []; EQ = r.eq || []; }
-liff.init({ liffId: LIFF_ID }).then(function () {
-  if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-  try { SUB = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) { SUB = ''; }
-  var c = LS('me'), p = LS('part');
+/* Start: 1) draw what this phone saved last time, at once; 2) load the LINE SDK in the background; 3) one call refreshes it all. */
+var STARTED = false;
+function lastSub(v) { try { if (v === undefined) return localStorage.getItem('mana_sub') || ''; localStorage.setItem('mana_sub', v); } catch (e) { return ''; } }
+function wipe() { ME = null; BR = []; EQ = []; PART = { mana: [], leave: [], adj: [], hrap: [] }; BOX = []; INBOX = 0; }
+(function () {
+  SUB = lastSub();
+  var c = SUB ? LS('me') : null, p = SUB ? LS('part') : null;
   if (p) { PART = p; joinBox(); }
-  if (c) { setMe(c); route(); }
-  return call('manaMe', {}).then(function (r) {
-    if (!r.ok) return c ? null : fail(r);
-    var changed = !c || JSON.stringify(c.user) !== JSON.stringify(r.user);
-    setMe(r); LS('me', r);
-    if (changed) route();
-    loadBox();
-  });
-}).catch(function (e) { fail({ message: 'เปิดใน LINE ไม่สำเร็จ ' + (e && e.message || '') }); });
+  if (c && c.user) { setMe(c); route(); tm('จอ'); }
+  var s = document.createElement('script');
+  s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+  s.onerror = function () { readyNo(new Error('sdk')); if (!ME) fail({ message: 'โหลด LINE ไม่สำเร็จ ตรวจสัญญาณแล้วเปิดใหม่อีกครั้ง' }); };
+  s.onload = function () {
+    liff.init({ liffId: LIFF_ID }).then(function () {
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      var sub = ''; try { sub = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) { sub = ''; }
+      if (sub !== SUB) {   // another LINE account used this phone before: drop what was drawn, start clean
+        var had = !!ME; SUB = sub; lastSub(sub); wipe();
+        var c2 = LS('me'), p2 = LS('part');
+        if (p2) { PART = p2; joinBox(); }
+        if (c2 && c2.user) { setMe(c2); route(); } else if (had) spin();
+      }
+      STARTED = true; readyOk(); tm('LINE');
+      return boot().then(function (r) { if (r && !r.ok && !ME) fail(r); });
+    }).catch(function (e) { readyNo(e); if (!ME) fail({ message: 'เปิดใน LINE ไม่สำเร็จ ' + (e && e.message || '') }); });
+  };
+  document.head.appendChild(s);
+})();
 </script></body></html>
