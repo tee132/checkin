@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mana</title>
+<link rel="preconnect" href="https://static.line-scdn.net">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preload" as="script" href="https://static.line-scdn.net/liff/edge/2/sdk.js">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",sans-serif;background:#f3f5f4;color:#222;font-size:15px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 14px;color:#fff;background:#34495e}
+header b{font-size:17px;flex:1}header button{background:none;border:0;color:#fff;font-size:15px;padding:4px 6px}
+main{padding:12px 12px 90px;max-width:560px;margin:0 auto}
+.hello{margin:4px 2px 12px;color:#555;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.tile{background:#fff;border:2px solid #dde3e0;border-radius:14px;padding:12px 4px;text-align:center;font-weight:600;font-size:13.5px;position:relative;cursor:pointer}
+.tile i{display:block;font-style:normal;font-size:28px;margin-bottom:4px}
+.tile.red{border-color:#c0392b;color:#c0392b;background:#fff6f5}
+.badge{position:absolute;top:-7px;right:-5px;background:#e53935;color:#fff;border-radius:11px;font-size:12px;padding:1px 8px}
+h3{font-size:15px;margin:18px 2px 8px;color:#444}
+.card{background:#fff;border-radius:14px;padding:12px;margin:0 0 10px;box-shadow:0 1px 2px #0001}
+label.l{display:block;font-size:13px;color:#666;margin:12px 0 5px}
+select,textarea,input[type=text]{width:100%;border:1px solid #cfd6d3;border-radius:10px;padding:10px;font:inherit;background:#fafbfb}
+textarea{min-height:90px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid #cfd6d3;border-radius:16px;padding:7px 12px;font-size:14px;background:#fff;cursor:pointer}
+.chip.on{color:#fff;border-color:transparent;background:var(--c,#34495e)}
+.ph{display:flex;gap:8px;flex-wrap:wrap}.ph div{width:74px;height:74px;border-radius:10px;background:#e3e9e6 center/cover;display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;cursor:pointer}
+.ph span{position:absolute;top:-6px;right:-6px;background:#555;color:#fff;border-radius:50%;width:20px;height:20px;font-size:13px;line-height:20px;text-align:center}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:700;color:#fff;background:var(--c,#34495e);margin-top:14px}
+.btn.ghost{background:#fff;color:#34495e;border:1px solid #cfd6d3}
+.note{font-size:13px;color:#666;line-height:1.5;margin:8px 2px}
+.warn{background:#fff6e0;border:1px solid #f0c36d;border-radius:10px;padding:10px;font-size:14px;margin:12px 0}
+.priv{background:#f4ecf8;border-radius:10px;padding:9px;font-size:13px;color:#6c3483;margin:12px 0}
+.sos{background:#c0392b;color:#fff;border-radius:12px;padding:12px;margin-bottom:10px;line-height:1.55}
+.sos a{color:#fff;font-weight:700;font-size:18px;display:inline-block;margin-right:14px}
+.tabs{display:flex;background:#fff;border-radius:12px;overflow:hidden;margin-bottom:10px}.tabs span{flex:1;text-align:center;padding:10px 0;font-size:14px;color:#777;cursor:pointer}
+.tabs span.on{color:#222;font-weight:700;box-shadow:inset 0 -3px #34495e}
+.pill{display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:12px}
+.t-repair{background:#d35400}.t-hr{background:#8e44ad}.t-app{background:#2980b9}.t-stock{background:#1b7f5b}
+.it b{font-size:15px}.sub{color:#888;font-size:12.5px;margin-top:3px}.late{color:#c0392b;font-weight:700;font-size:12.5px}
+.acts{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}.acts button{flex:1;min-width:90px;border:0;border-radius:10px;padding:9px 6px;font:inherit;font-size:14px;font-weight:600;background:#f0f2f1;color:#333}
+.acts button.ok{background:#06c755;color:#fff}.acts button.go{background:#eaf2fb;color:#1f5f99}
+.trk{display:flex;gap:4px;margin:8px 0 4px}.trk i{flex:1;height:6px;border-radius:3px;background:#dde}.trk i.y{background:#06c755}
+.thumb{float:right;width:58px;height:58px;border-radius:8px;background:#e3e9e6 center/cover;margin-left:8px}
+.empty{text-align:center;color:#888;padding:30px 10px}
+.toast{position:fixed;left:12px;right:12px;bottom:18px;background:#222;color:#fff;border-radius:12px;padding:12px;font-size:14px;z-index:9;text-align:center}
+.spin{margin:40px auto;width:34px;height:34px;border:4px solid #ccd;border-top-color:#34495e;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.upd{position:fixed;top:0;left:0;right:0;height:3px;z-index:6;background:linear-gradient(90deg,#06c755 30%,#fff8 50%,#06c755 70%);background-size:200% 100%;animation:u 1.1s linear infinite;display:none}@keyframes u{to{background-position:-200% 0}}
+.acts button:disabled{opacity:.45}
+.big{font-size:44px;text-align:center;margin:20px 0 4px}
+</style></head><body>
+<header><button id="back" onclick="go('home')">‹</button><b id="title">Mana</b><button onclick="closeApp()">✕</button></header><div class="upd" id="upd"></div>
+<main id="main"><div class="spin"></div></main>
+<script>
+var LIFF_ID = '2013002799-GR4xy9ce';   // Mana's own LIFF app (endpoint = this folder): no hop through the check-in page
+var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
+var CHECKIN = 'https://liff.line.me/2013002799-hRe7uKEx';
+var STOCK = 'https://liff.line.me/2013002799-QFtibAIb';
+var OA = '@379rgljv';
+var ME = null, BR = [], EQ = [], INBOX = 0, retried = false;
+/* Speed, design A (Tee 19 Dec): the saved screen is drawn before LINE is ready. READY resolves after liff.init;
+   every server call and every liff.* use waits for it. FRESH = the inbox on screen came from the server in this visit. */
+var T0 = Date.now(), TM = {}, START_Q = location.search;
+function tm(k) { if (TM[k] == null) TM[k] = Date.now() - T0; if (!/\/mana2\//.test(location.pathname) && !/[?&]tm=1/.test(START_Q)) return; var d = $('tmbar'); if (!d) { d = document.createElement('div'); d.id = 'tmbar'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#222;color:#9f9;font:12px monospace;padding:4px 8px;z-index:8'; document.body.appendChild(d); } d.textContent = 'ทดสอบ: ' + Object.keys(TM).map(function (x) { return x + ' ' + (TM[x] / 1000).toFixed(1) + 's'; }).join(' · '); }
+var readyOk, readyNo, READY = new Promise(function (a, b) { readyOk = a; readyNo = b; }), FRESH = false, BUSY = 0;
+READY.catch(function () {});
+function busy(d) { BUSY += d; var u = $('upd'); if (u) u.style.display = BUSY > 0 ? 'block' : 'none'; }
+function closeApp() { try { liff.closeWindow(); } catch (e) { history.back(); } }
+var TYPES = {
+  repair: { t: '🔧 แจ้งซ่อม', c: '#d35400' }, sos: { t: '🚨 ด่วน / อันตราย', c: '#c0392b' },
+  hr: { t: '👥 ติดต่อ HR', c: '#8e44ad' }, app: { t: '📱 แอปมีปัญหา', c: '#2980b9' },
+  stock: { t: '📦 ของไม่มา / สต็อก', c: '#1b7f5b' }, idea: { t: '💡 เสนอแนะ / อื่นๆ', c: '#52606d' }
+};
+function $(id) { return document.getElementById(id); }
+function h(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3200); }
+function spin() { $('main').innerHTML = '<div class="spin"></div>'; }
+function q(k) { return new URLSearchParams(location.search).get(k) || ''; }
+function call(action, extra) {
+  var body = extra && !extra.data && action.indexOf('mana') !== 0 ? extra : { data: extra || {} };
+  body.action = action;
+  busy(1);
+  var p = READY.then(function () {
+    body.idToken = liff.getIDToken();
+    return fetch(API_URL, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+  }).then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (r && r.expired && !retried) { retried = true; liff.logout(); liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
+      return r || {};
+    });
+  p.then(function () { busy(-1); }, function () { busy(-1); });
+  return p;
+}
+/* Speed (Tee 19 Dec): show the last saved copy at once, then refresh from the server. */
+function LS(k, v) {
+  try {
+    var key = 'mana_' + (SUB || '') + '_' + k;
+    if (v === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch (e) { return null; }
+}
+var SUB = '';
+function open(url) { READY.then(function () { liff.openWindow({ url: url, external: false }); }, function () { location.href = url; }); }
+function lh(id, w) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w' + (w || 300) : ''; }
+
+/* ---------- pages ---------- */
+function go(p, a) {
+  var u = new URL(location.href); u.search = ''; u.searchParams.set('p', p); Object.keys(a || {}).forEach(function (k) { u.searchParams.set(k, a[k]); });
+  history.pushState({}, '', u); route();
+}
+window.onpopstate = route;
+function route() {
+  var p = q('p') || 'home';
+  $('back').style.visibility = p === 'home' ? 'hidden' : 'visible';
+  window.scrollTo(0, 0);
+  if (p === 'report') return report(q('type') || 'repair');
+  if (p === 'mine') return mine(q('scope') || 'mine');
+  if (p === 'inbox') return inbox();
+  if (p === 'board') return board();
+  if (p === 'ask') return ask();
+  if (p === 'leave') return open(CHECKIN + '?tab=Leave');
+  if (p === 'team') return open(CHECKIN + '?tab=Team');
+  return home();
+}
+function tile(i, t, onclick, red, badge) {
+  return '<div class="tile' + (red ? ' red' : '') + '" onclick="' + onclick + '"><i>' + i + '</i>' + t + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</div>';
+}
+function home() {
+  $('title').textContent = 'Mana';
+  var r = ME.role, ib = INBOX ? INBOX : '';
+  var top = {
+    staff: [tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('📦', 'สต็อก', "open(STOCK)"), tile('📋', 'เรื่องของฉัน', "go('mine')"),
+      tile('📝', 'ลา / แลกกะ', "go('leave')"), tile('🚨', 'ด่วน / อันตราย', "go('report',{type:'sos'})", 1), tile('💬', 'ถาม Mana', "go('ask')")],
+    mgr: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📋', 'เรื่องของสาขา', "go('mine',{scope:'branch'})"), tile('👥', 'ทีมวันนี้', "go('team')"),
+      tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('📦', 'สต็อก', "open(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")],
+    hr: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('👥', 'เรื่อง HR', "go('mine',{scope:'branch'})"), tile('👥', 'ทีมวันนี้', "go('team')"),
+      tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('📝', 'ลา / แลกกะ', "go('leave')"), tile('💬', 'ถาม Mana', "go('ask')")],
+    tech: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📋', 'งานของฉัน', "go('mine')"), tile('👷', 'งานช่าง', "go('board')"),
+      tile('⏰', 'ลงเวลา', "open(CHECKIN)"), tile('🚨', 'ด่วน / อันตราย', "go('report',{type:'sos'})", 1), tile('💬', 'ถาม Mana', "go('ask')")],
+    owner: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📄', 'ใบงานทั้งหมด', "go('mine',{scope:'all'})"), tile('👷', 'งานช่าง', "go('board')"),
+      tile('👥', 'ทีมวันนี้', "go('team')"), tile('📦', 'สต็อก', "open(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")]
+  }[r] || [];
+  var rep = Object.keys(TYPES).map(function (k) { return tile(TYPES[k].t.split(' ')[0], TYPES[k].t.replace(/^\S+\s/, ''), "go('report',{type:'" + k + "'})", k === 'sos'); });
+  $('main').innerHTML = '<div class="hello">สวัสดี คุณ' + h(ME.name) + ' · ' + h(ME.homeName) + '</div><div class="grid">' + top.join('') + '</div>' +
+    '<h3>แจ้งเรื่อง</h3><div class="grid">' + rep.join('') + '</div>' +
+    (r !== 'staff' ? '<h3>อื่นๆ</h3><div class="grid">' + tile('📋', 'เรื่องที่ฉันแจ้ง', "go('mine')") + tile('📝', 'ลา / แลกกะ', "go('leave')") + '</div>' : '');
+}
+
+/* ---------- report ---------- */
+var F = {};
+function chips(name, list, color) {
+  return '<div class="chips" id="c_' + name + '">' + list.map(function (x) {
+    var v = typeof x === 'string' ? x : x.key, t = typeof x === 'string' ? x : x.label;
+    return '<span class="chip" style="--c:' + color + '" data-v="' + h(v) + '" onclick="pick(\'' + name + '\',this)">' + h(t) + '</span>';
+  }).join('') + '</div>';
+}
+function pick(name, el) {
+  Array.prototype.forEach.call($('c_' + name).children, function (c) { c.classList.remove('on'); });
+  el.classList.add('on'); F[name] = el.getAttribute('data-v');
+  if (name === 'topic' && /ลา|แลกกะ/.test(F.topic)) { toast('ลา / แลกกะ ทำในแอปลงเวลา กำลังเปิด...'); setTimeout(function () { open(CHECKIN + '?tab=Leave'); }, 700); }
+  if (name === 'topic' && /PIN/.test(F.topic)) { toast('ขอตั้ง PIN ใหม่ ทำในแอปลงเวลา กำลังเปิด...'); setTimeout(function () { open(CHECKIN); }, 700); }
+}
+function photosBox(req) {
+  return '<label class="l">' + (req ? 'รูป (ต้องมีอย่างน้อย 1 รูป)' : 'รูป (ถ้ามี)') + '</label><div class="ph" id="ph"></div>';
+}
+function drawPh() {
+  var box = $('ph'); if (!box) return;
+  box.innerHTML = F.photos.map(function (p, i) { return '<div style="background-image:url(' + p + ')"><span onclick="F.photos.splice(' + i + ',1);drawPh()">×</span></div>'; }).join('') +
+    (F.photos.length < 4 ? '<div onclick="addPhoto()">📷</div>' : '');
+}
+function addPhoto() {
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = function () {
+    var f = inp.files && inp.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        F.photos.push(c.toDataURL('image/jpeg', 0.72)); drawPh();
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
+function brSelect() {
+  return '<label class="l">สาขาที่เกิดเรื่อง</label><select id="br">' + BR.map(function (b) {
+    return '<option value="' + h(b.id) + '"' + (b.id === ME.home ? ' selected' : '') + '>' + h(b.name) + '</option>'; }).join('') + '</select>';
+}
+function report(type) {
+  var T = TYPES[type] || TYPES.repair, c = T.c, x = '';
+  F = { type: type, photos: [], rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+  $('title').textContent = T.t;
+  if (type === 'repair' || type === 'sos') {
+    if (type === 'sos') x += '<div class="sos">ถ้ามีคนเจ็บ ไฟไหม้ แก๊สรั่ว หรือไฟดูด ออกจากจุดนั้นก่อน แล้วโทรเลย<br><a href="tel:1669">🚑 1669</a><a href="tel:199">🚒 199</a><br>จากนั้นกรอกสั้นๆ Mana จะแจ้งหัวหน้าช่าง ผู้บริหาร และผู้จัดการทุกคนทันที</div>';
+    x += brSelect() + '<label class="l">อะไรเสีย</label>' + chips('eq', EQ, c);
+    if (type === 'repair') x += '<label class="l">ด่วนแค่ไหน</label>' + chips('lv', [{ key: 'D', label: '🚨 อันตราย' }, { key: 'S', label: '⛔ ขายไม่ได้' }, { key: 'N', label: '🟡 ยังขายได้' }], c) +
+      '<div class="note">อันตราย = เสร็จใน 2 ชม. · ขายไม่ได้ = 24 ชม. · ยังขายได้ = 3 วัน</div>';
+    x += photosBox(type === 'repair') + '<label class="l">อาการ</label><textarea id="tx" placeholder="เช่น เครื่องชงไม่ร้อน กดแล้วไฟกะพริบ"></textarea>';
+  } else if (type === 'hr') {
+    x += '<label class="l">เรื่องอะไร</label>' + chips('topic', ['📝 ลา / แลกกะ', '⏰ ลงเวลาไม่ได้ / แก้เวลา', '✏️ ชื่อหรือข้อมูลผิด', '💰 เงินเดือน', '📄 ขอเอกสาร', '🔑 ลืม PIN', '👋 ลาออก', 'อื่นๆ'], c) +
+      '<label class="l">รายละเอียด</label><textarea id="tx"></textarea>' + photosBox(false) +
+      '<div class="priv">🔒 เรื่องนี้เห็นเฉพาะทีม HR และผู้บริหาร</div>';
+  } else if (type === 'app') {
+    x += '<label class="l">แอปไหน</label>' + chips('topic', ['⏰ ลงเวลา', '📦 สต็อก', '💬 Mana', '🧾 POS', 'อื่นๆ'], c) +
+      '<label class="l">ทำอะไรอยู่ แล้วเกิดอะไรขึ้น</label><textarea id="tx"></textarea>' + photosBox(true) +
+      '<label class="l">ยังใช้งานต่อได้ไหม</label>' + chips('blocked', [{ key: '', label: 'ใช้ต่อได้' }, { key: '1', label: 'ทำงานต่อไม่ได้เลย' }], c);
+  } else if (type === 'stock') {
+    x += brSelect() + '<label class="l">เรื่องอะไร</label>' + chips('topic', ['ของไม่มาส่ง', 'ของมาไม่ครบ', 'ของเสีย/หมดอายุ', 'ซัพพลายเออร์', 'อื่นๆ'], c) +
+      '<label class="l">รายละเอียด</label><textarea id="tx"></textarea>' + photosBox(false);
+  } else {
+    x += '<label class="l">เล่ามาได้เลย</label><textarea id="tx"></textarea>' + photosBox(false);
+  }
+  x += '<div id="dup"></div><button class="btn" style="--c:' + c + '" id="send" onclick="sendReport()">ส่งเรื่อง</button>';
+  $('main').innerHTML = '<div class="card">' + x + '</div>';
+  drawPh();
+}
+function sendReport(extra) {
+  var d = { type: F.type, branch: $('br') ? $('br').value : ME.home, eq: F.eq, lv: F.type === 'sos' ? 'D' : F.lv, topic: F.topic,
+    blocked: F.blocked, text: ($('tx') || {}).value || '', photos: F.photos, rid: F.rid };
+  Object.keys(extra || {}).forEach(function (k) { d[k] = extra[k]; });
+  if ((F.type === 'repair' || F.type === 'sos') && !d.eq) return toast('เลือกว่าอะไรเสียก่อน');
+  if (F.type === 'repair' && !d.lv) return toast('เลือกความด่วนก่อน');
+  if ((F.type === 'repair' && d.lv !== 'D' || F.type === 'app') && !F.photos.length) return toast('ขอรูปอย่างน้อย 1 รูป');
+  if (!d.text.trim()) return toast('พิมพ์รายละเอียดสั้นๆ ก่อน');
+  $('send').disabled = true; $('send').textContent = 'กำลังส่ง...';
+  call('manaReport', d).then(function (r) {
+    if (r.dup) {
+      $('send').disabled = false; $('send').textContent = 'ส่งเรื่อง';
+      $('dup').innerHTML = '<div class="warn">⚠️ สาขานี้มีเรื่องคล้ายกันเปิดอยู่: <b>' + h(r.dup.no) + '</b> (' + h(r.dup.status) + ')<br>' + h(r.dup.detail) +
+        '<div class="acts"><button class="ok" onclick="sendReport({dup:\'' + h(r.dup.no) + '\'})">รวมกับเรื่องเดิม</button><button onclick="sendReport({force:1})">เป็นเรื่องใหม่</button></div></div>';
+      return;
+    }
+    if (!r.ok) { $('send').disabled = false; $('send').textContent = 'ส่งเรื่อง'; return toast(r.message || 'ส่งไม่สำเร็จ'); }
+    $('main').innerHTML = '<div class="card"><div class="big">✅</div><h3 style="text-align:center">ส่งเรื่องแล้ว</h3><p class="note" style="text-align:center">เลขที่ <b>' + h(r.no) + '</b><br>' +
+      h((r.message || '').split('\n').slice(2).join(' ')) + '</p><button class="btn" onclick="go(\'mine\')">ดูเรื่องของฉัน</button><button class="btn ghost" onclick="closeApp()">ปิด</button></div>';
+  }).catch(function () { $('send').disabled = false; $('send').textContent = 'ส่งเรื่อง'; toast('สัญญาณหลุด กดส่งอีกครั้ง'); });
+}
+
+/* ---------- my items ---------- */
+var STEPS = ['ใหม่', 'มอบหมายแล้ว', 'กำลังทำ', 'เสร็จแล้ว'];
+function stepOf(it) { if (!it.open) return 4; if (/กำลัง|รับงาน|รอ/.test(it.status) || it.accepted) return 3; if (it.pic) return 2; return 1; }
+function itemCard(it) {
+  var s = stepOf(it), bars = ''; for (var i = 1; i <= 4; i++) bars += '<i class="' + (i <= s ? 'y' : '') + '"></i>';
+  return '<div class="card it">' + (it.photo ? '<div class="thumb" style="background-image:url(' + lh(it.photo, 200) + ')"></div>' : '') +
+    '<span class="pill t-' + it.type + '">' + ({ repair: '🔧 ซ่อม', hr: '👥 HR', app: '📱 แอป', stock: '📦 สต็อก' })[it.type] + '</span> <b>' + h(it.eq || '') + '</b>' +
+    '<div>' + h(it.detail) + '</div><div class="trk">' + bars + '</div>' +
+    '<div class="sub">' + h(it.status) + (it.pic ? ' · ' + h(it.pic) : '') + ' · ' + h(it.branch) + ' · ' + h(it.no) + '</div>' +
+    (it.late ? '<div class="late">⏰ เลยเวลาแล้ว (ควรเสร็จ ' + h(it.due) + ')</div>' : it.due && it.open ? '<div class="sub">ควรเสร็จก่อน ' + h(it.due) + '</div>' : '') +
+    (it.link ? '<div class="acts"><button class="go" onclick="open(\'' + it.link + '\')">📄 ดูใบงานเต็ม</button></div>' : '') + '</div>';
+}
+var MINE = [], MTAB = 'open';
+function mine(scope) {
+  $('title').textContent = scope === 'all' ? '📄 ใบงานทั้งหมด' : scope === 'branch' ? (ME.role === 'hr' ? '👥 เรื่อง HR' : '📋 เรื่องของสาขา') : '📋 เรื่องของฉัน';
+  var c = LS('mine_' + scope);
+  if (c) { MINE = c; drawMine(); } else spin();
+  call('manaMine', { scope: scope }).then(function (r) {
+    if (!r.ok) return c ? null : fail(r);
+    MINE = r.items || []; LS('mine_' + scope, MINE);
+    if (q('p') === 'mine' && (q('scope') || 'mine') === scope) drawMine();
+  });
+}
+function drawMine() {
+  var o = MINE.filter(function (x) { return x.open; }), c = MINE.filter(function (x) { return !x.open; }), list = MTAB === 'open' ? o : c;
+  $('main').innerHTML = '<div class="tabs"><span class="' + (MTAB === 'open' ? 'on' : '') + '" onclick="MTAB=\'open\';drawMine()">เปิดอยู่ ' + o.length + '</span>' +
+    '<span class="' + (MTAB === 'closed' ? 'on' : '') + '" onclick="MTAB=\'closed\';drawMine()">ปิดแล้ว ' + c.length + '</span></div>' +
+    (list.length ? list.map(itemCard).join('') : '<div class="empty">ไม่มีเรื่อง</div>');
+}
+
+/* ---------- waiting on me ---------- */
+var BOX = [], LANE = 'all';
+var PART = { mana: [], leave: [], adj: [], hrap: [] };
+function joinBox() { BOX = PART.leave.concat(PART.adj, PART.hrap, PART.mana); INBOX = BOX.length; LS('part', PART); }
+function onBoxChange() { joinBox(); var p = q('p') || 'home'; if (p === 'inbox') drawBox(); else if (p === 'home') home(); }
+function mapLeave(x) { return { kind: 'leave', lane: 'hr', key: x.id, title: 'ขอ' + x.type + ' ' + x.days + ' วัน', text: x.name + ' · ' + x.from + (x.to && x.to !== x.from ? ' ถึง ' + x.to : ''), sub: x.reason || '' }; }
+function mapAdj(x) { return { kind: 'adj', lane: 'hr', key: x.id, title: 'ขอแก้เวลา: ' + x.type, text: x.name + ' · ' + x.when, sub: x.reason || '' }; }
+function mapHrap(x) { return { kind: 'hrap', lane: 'hr', key: x.kind + '|' + x.row, title: x.what, text: x.name + ' · ' + x.branch, sub: (x.mgr ? 'ผจก. อนุมัติแล้ว: ' + x.mgr + ' · ' : '') + (x.text || '') }; }
+/* One start-up call (manaBoot) brings the person, role, branches and the whole inbox. An older server that does not
+   know manaBoot gets the old separate calls instead. */
+var BOOTING = null, OLD_API = false;
+function boot() {
+  if (OLD_API) { loadBox(); return Promise.resolve({ ok: true, old: true }); }
+  if (BOOTING) return BOOTING;
+  BOOTING = call('manaBoot', {}).then(function (r) {
+    BOOTING = null;
+    if (!r.ok && !r.user && /ไม่รู้จักคำสั่ง/.test(r.message || '')) { OLD_API = true; return bootOld(); }
+    tm('ข้อมูล');
+    if (!r.ok) return r;
+    var changed = !ME || JSON.stringify(ME) !== JSON.stringify(r.user);
+    setMe(r); LS('me', { ok: true, user: r.user, branches: r.branches, eq: r.eq });
+    var ib = r.inbox;
+    if (!ib) loadBox();
+    else {
+      PART.mana = ib.mana || [];
+      if (ib.leave) { PART.leave = ib.leave.map(mapLeave); PART.adj = (ib.adj || []).map(mapAdj); PART.hrap = (ib.hrap || []).map(mapHrap); } else loadHr();
+      FRESH = true; joinBox();
+    }
+    var p = q('p') || 'home';
+    if (p === 'inbox') drawBox(); else if (p === 'home' || changed) route();
+    return r;
+  }, function (e) { BOOTING = null; throw e; });
+  return BOOTING;
+}
+function bootOld() {
+  return call('manaMe', {}).then(function (r) {
+    if (!r.ok) return r;
+    var changed = !ME || JSON.stringify(ME) !== JSON.stringify(r.user);
+    setMe(r); LS('me', r);
+    if (changed) route();
+    loadBox();
+    return r;
+  });
+}
+function loadBox() {
+  call('manaInbox', {}).then(function (r) { if (r.ok) { PART.mana = r.items || []; FRESH = true; onBoxChange(); } }).catch(function () {});
+  loadHr();
+}
+/* Leave, time-fix and HR approvals still come from the check-in app's own actions (managers and above only). */
+function loadHr() {
+  if (!ME || ME.role === 'staff') return;
+  call('leavePending', {}).then(function (r) { PART.leave = (r.pending || []).map(mapLeave); onBoxChange(); }).catch(function () {});
+  call('adjPending', {}).then(function (r) { PART.adj = (r.pending || []).map(mapAdj); onBoxChange(); }).catch(function () {});
+  call('apHrList', {}).then(function (r) { PART.hrap = (r.items || []).map(mapHrap); onBoxChange(); }).catch(function () {});
+}
+function inbox() {
+  $('title').textContent = '✅ รอคุณ';
+  if (BOX.length) drawBox(); else spin();
+  if (STARTED) boot().catch(function () {});
+}
+function drawBox() {
+  var n = function (l) { return BOX.filter(function (x) { return l === 'all' || x.lane === l; }).length; };
+  var tab = function (l, t) { return '<span class="' + (LANE === l ? 'on' : '') + '" onclick="LANE=\'' + l + '\';drawBox()">' + t + ' ' + n(l) + '</span>'; };
+  var list = BOX.filter(function (x) { return LANE === 'all' || x.lane === LANE; });
+  $('main').innerHTML = '<div class="tabs">' + tab('all', 'ทั้งหมด') + tab('repair', '🔧') + tab('hr', '👥') + tab('app', '📱') + '</div>' +
+    (list.length ? list.map(boxCard).join('') : '<div class="empty">ไม่มีเรื่องรอคุณ 🎉</div>');
+}
+function boxCard(x, i) {
+  var idx = BOX.indexOf(x), acts = '';
+  if (x.kind === 'leave' || x.kind === 'adj' || x.kind === 'hrap') acts = '<button class="ok" onclick="hrDo(' + idx + ',\'อนุมัติ\')">อนุมัติ</button><button onclick="hrDo(' + idx + ',\'ไม่อนุมัติ\')">ไม่อนุมัติ</button>';
+  else if (x.kind === 'assign') acts = '<select id="as' + idx + '" style="flex:2">' + x.cands.map(function (c) { return '<option value="' + h(c.id) + '">' + h(c.name) + '</option>'; }).join('') + '</select><button class="ok" onclick="act(' + idx + ',{a:\'pic\',n:\'' + x.no + '\',e:$(\'as' + idx + '\').value})">ส่งงาน</button>';
+  else acts = (x.acts || []).map(function (a, j) { return '<button class="' + (a.ok ? 'ok' : '') + '" onclick="act(' + idx + ',BOX[' + idx + '].acts[' + j + '])">' + h(a.label) + '</button>'; }).join('');
+  if (!FRESH) acts = acts.replace(/<button /g, '<button disabled ').replace(/<select /g, '<select disabled ');
+  if (x.link) acts += '<button class="go" onclick="open(\'' + x.link + '\')">📄 ใบงาน</button>';
+  return '<div class="card it">' + (x.photo ? '<div class="thumb" style="background-image:url(' + lh(x.photo, 200) + ')"></div>' : '') +
+    '<span class="pill t-' + (x.lane === 'app' ? 'app' : x.lane) + '">' + ({ repair: '🔧 ซ่อม', hr: '👥 HR', app: '📱 แอป' })[x.lane] + '</span> <b>' + h(x.title) + '</b>' +
+    '<div>' + h(x.text) + '</div><div class="sub">' + h(x.sub || '') + '</div>' + (x.late ? '<div class="late">⏰ เลยเวลาแล้ว</div>' : '') +
+    '<div class="acts">' + acts + '</div></div>';
+}
+function done(x, r) {
+  toast((r && r.message) || 'บันทึกแล้ว');
+  if (r && r.ok !== false) { Object.keys(PART).forEach(function (k) { PART[k] = PART[k].filter(function (y) { return y !== x; }); }); onBoxChange(); }
+}
+function act(idx, a) {
+  var x = BOX[idx], b = { a: a.a, n: a.n, p: a.p, e: a.e };
+  call('manaAct', b).then(function (r) { done(x, r); });
+}
+function hrDo(idx, dec) {
+  var x = BOX[idx], p;
+  if (x.kind === 'leave') p = call('leaveDecide', { id: x.key, decision: dec });
+  else if (x.kind === 'adj') p = call('adjDecide', { id: x.key, decision: dec });
+  else p = call('apHrDecide', { kind: x.key.split('|')[0], row: x.key.split('|')[1], decision: dec });
+  p.then(function (r) { done(x, r); });
+}
+
+/* ---------- technicians board ---------- */
+function board() {
+  $('title').textContent = '👷 งานช่าง';
+  var c = LS('board'); if (c) drawBoard(c); else spin();
+  call('manaBoard', {}).then(function (r) {
+    if (!r.ok) return c ? null : fail(r);
+    LS('board', r); if (q('p') === 'board') drawBoard(r);
+  });
+}
+function drawBoard(r) {
+    $('main').innerHTML = (r.groups || []).map(function (g) {
+      return '<h3>' + (g.tech ? '👷 ' + h(g.tech) : '⚠️ ยังไม่มีช่าง') + ' · ' + g.items.length + ' งาน</h3>' + g.items.map(itemCard).join('');
+    }).join('') || '<div class="empty">ไม่มีงานซ่อมค้าง 🎉</div>';
+}
+
+/* ---------- ask Mana ---------- */
+function ask() {
+  $('title').textContent = '💬 ถาม Mana';
+  var qs = ['วันหยุดของฉันเหลือกี่วัน', 'เดือนนี้ฉันมาสายกี่ครั้ง', 'ปิดร้านต้องนับสต็อกอะไรบ้าง', 'ยอดสต็อกไม่ตรงต้องทำยังไง', 'งานซ่อมที่ยังไม่ปิด'];
+  $('main').innerHTML = '<div class="card"><label class="l">พิมพ์คำถาม Mana จะตอบในแชต</label><textarea id="aq" placeholder="ถามได้ทุกเรื่องงาน"></textarea>' +
+    '<label class="l">หรือกดคำถามที่ถามบ่อย</label><div class="chips">' + qs.map(function (t) { return '<span class="chip" onclick="$(\'aq\').value=this.textContent">' + h(t) + '</span>'; }).join('') + '</div>' +
+    '<button class="btn" onclick="sendAsk()">ส่งคำถาม</button></div>';
+}
+function sendAsk() {
+  var t = $('aq').value.trim(); if (!t) return toast('พิมพ์คำถามก่อน');
+  READY.then(function () { return liff.sendMessages([{ type: 'text', text: t }]); }).then(function () { liff.closeWindow(); })
+    .catch(function () { location.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(OA) + '/?' + encodeURIComponent(t); });
+}
+
+function fail(r) { $('main').innerHTML = '<div class="empty">' + h((r && r.message) || 'เปิดไม่สำเร็จ') + '</div>'; }
+function setMe(r) { ME = r.user; BR = r.branches || []; EQ = r.eq || []; }
+/* Start: 1) draw what this phone saved last time, at once; 2) load the LINE SDK in the background; 3) one call refreshes it all. */
+var STARTED = false;
+function lastSub(v) { try { if (v === undefined) return localStorage.getItem('mana_sub') || ''; localStorage.setItem('mana_sub', v); } catch (e) { return ''; } }
+function wipe() { ME = null; BR = []; EQ = []; PART = { mana: [], leave: [], adj: [], hrap: [] }; BOX = []; INBOX = 0; }
+(function () {
+  SUB = lastSub();
+  var c = SUB ? LS('me') : null, p = SUB ? LS('part') : null;
+  if (p) { PART = p; joinBox(); }
+  if (c && c.user) { setMe(c); route(); tm('จอ'); }
+  var s = document.createElement('script');
+  s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+  s.onerror = function () { readyNo(new Error('sdk')); if (!ME) fail({ message: 'โหลด LINE ไม่สำเร็จ ตรวจสัญญาณแล้วเปิดใหม่อีกครั้ง' }); };
+  s.onload = function () {
+    liff.init({ liffId: LIFF_ID }).then(function () {
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      var sub = ''; try { sub = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) { sub = ''; }
+      if (sub !== SUB) {   // another LINE account used this phone before: drop what was drawn, start clean
+        var had = !!ME; SUB = sub; lastSub(sub); wipe();
+        var c2 = LS('me'), p2 = LS('part');
+        if (p2) { PART = p2; joinBox(); }
+        if (c2 && c2.user) { setMe(c2); route(); } else if (had) spin();
+      }
+      STARTED = true; readyOk(); tm('LINE');
+      return boot().then(function (r) { if (r && !r.ok && !ME) fail(r); });
+    }).catch(function (e) { readyNo(e); if (!ME) fail({ message: 'เปิดใน LINE ไม่สำเร็จ ' + (e && e.message || '') }); });
+  };
+  document.head.appendChild(s);
+})();
+</script></body></html>
