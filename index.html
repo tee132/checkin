@@ -337,6 +337,8 @@ table.wk th.lk{color:#1f3864}
       // manager tabs at once from the last visit; leaveMine (slow) confirms below
       try { if (localStorage.getItem('ci_mgr') === '1') { isManager = true; $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); } } catch (e) { /* storage blocked */ }
       loadLeave();
+      // Mana app / menu deep link: ?tab=Leave | Team | Adj | Hist | Approve opens that tab
+      try { var tp = new URLSearchParams(location.search).get('tab'); if (tp && $('tab' + tp)) $('tab' + tp).onclick(); } catch (e) { /* ignore */ }
       return;
     }
     $('who').textContent = r.name || '';
