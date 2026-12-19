@@ -265,7 +265,17 @@ function itemCard(it) {
     '<div class="sub">' + h(it.status) + (it.pic ? ' · ' + h(it.pic) : '') + ' · ' + h(it.branch) + ' · ' + h(it.no) + '</div>' +
     (it.at ? '<div class="sub">📅 แจ้งเมื่อ ' + h(thDate(it.at)) + '</div>' : '') +
     (it.late ? '<div class="late">⏰ เลยเวลาแล้ว (ควรเสร็จ ' + h(it.due) + ')</div>' : it.due && it.open ? '<div class="sub">ควรเสร็จก่อน ' + h(it.due) + '</div>' : '') +
-    (it.link ? '<div class="acts"><button class="go" onclick="openUrl(\'' + it.link + '\')">📄 ดูใบงานเต็ม</button></div>' : '') + '</div>';
+    ((it.canDone || it.link) ? '<div class="acts">' + (it.canDone ? '<button class="ok" onclick="mineDone(this,\'' + h(it.no) + '\')">✅ เสร็จแล้ว</button>' : '') +
+      (it.link ? '<button class="go" onclick="openUrl(\'' + it.link + '\')">📄 ดูใบงานเต็ม</button>' : '') + '</div>' : '') + '</div>';
+}
+/* Tee 19 Dec: after 🙋 รับเรื่องนี้ the next step (✅ เสร็จแล้ว) sits on the ticket card itself. */
+function mineDone(btn, no) {
+  btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
+  call('manaAct', { a: 'done', n: no }).then(function (r) {
+    toast((r && r.message) || 'ปิดเรื่องแล้ว');
+    if (r && r.ok !== false) { MINE.forEach(function (x) { if (x.no === no) { x.open = false; x.canDone = false; x.status = 'เสร็จแล้ว'; } }); drawMine(); }
+    else { btn.disabled = false; btn.textContent = '✅ เสร็จแล้ว'; }
+  });
 }
 var MINE = [], MTAB = 'open', MSTALE = '', MSHOW = 20;   // MSTALE: '' fresh, 'upd' refreshing, 'err' refresh failed
 function mine(scope) {
