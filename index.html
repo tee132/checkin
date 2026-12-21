@@ -80,10 +80,11 @@ table.wk td.chg{background:#fef0c7;color:#b54708;font-weight:700}
 table.wk th.lk{color:#1f3864}
 #chgBox{background:#fffaeb;border:1px solid #fedf89;border-radius:12px;padding:12px;margin-top:10px}
 #chgBox input{width:100%;margin-top:8px}
-#rmSheet,#rsSheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.2);padding:16px;z-index:50}
+#rmSheet,#rsSheet,#ptSheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.2);padding:16px;z-index:50}
 #rmSheet h3{margin:0 0 4px;font-size:17px}#rmSheet .why label{display:block;padding:10px;border:1px solid #e4e7ec;border-radius:10px;margin:6px 0}
+#ptSheet{z-index:60}#ptSheet h3{margin:0 0 6px;font-size:18px}#ptTime{font-size:34px;font-weight:700;margin:4px 0}#ptSheet .pt2{display:flex;gap:10px}#ptSheet .pt2 .go{margin-top:10px}#ptSheet .go.out{background:#f79009}#ptSheet .go.dim{background:#fff;color:#475467;border:1px solid #d0d5dd;font-size:16px;padding:12px}#ptBack{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:55}
 #rmSheet .why input{width:auto;padding:0}
-#rmSheet .hint,#rsSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
+#rmSheet .hint,#rsSheet .hint,#ptSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
   .pinlink { display: block; margin: 8px 0 0 auto; background: none; border: 0; color: #1f3864; font-size: 14px; text-decoration: underline; padding: 4px 0; }
 </style>
 </head>
@@ -111,6 +112,8 @@ table.wk th.lk{color:#1f3864}
       <button class="go" id="goPunch" type="button">ลงเวลา</button>
     </div>
 
+    <div id="ptBack" class="hide"></div>
+    <div id="ptSheet" class="hide"><h3 id="ptTitle">ยืนยันการลงเวลา</h3><div id="ptTime"></div><div class="hint" id="ptHint"></div><div class="pt2"><button class="go" id="ptIn" type="button">เข้างาน</button><button class="go out" id="ptOut" type="button">ออกงาน</button></div><button class="go dim" id="ptCancel" type="button">ยกเลิก ไม่ลงเวลา</button></div>
     <div id="linkBox" class="hide">
       <label for="emp">เลือกชื่อของคุณ</label>
       <select id="emp"><option value="">เลือกชื่อ</option></select>
@@ -433,6 +436,7 @@ table.wk th.lk{color:#1f3864}
         var tag, cls;
         if (d.status === 'สาย') { tag = 'สาย ' + d.lateMin + ' นาที'; cls = 'r'; }
         else if (d.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
+        else if (d.status === 'ไม่ลงเวลาเข้า') { tag = 'ไม่มีเวลาเข้า'; cls = 'r'; }
         else if (d.status === 'ขาด') { tag = 'ขาดงาน'; cls = 'r'; }
         else if (d.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'w'; }
         else if (d.status === 'หยุด' || d.status === 'ลา') { tag = d.leaveType || d.status; cls = 'w'; }
@@ -441,7 +445,7 @@ table.wk th.lk{color:#1f3864}
         }
         else if (d.status === 'ปกติ') { tag = 'ตรงเวลา'; cls = 'a'; }
         else { tag = d.status || ''; cls = 'g'; }
-        var times = d.inT ? 'เข้า ' + d.inT + (d.outT ? ' · ออก ' + d.outT : ' · ยังไม่ลงเวลาออก') : '';
+        var times = d.inT ? 'เข้า ' + d.inT + (d.outT ? ' · ออก ' + d.outT : ' · ยังไม่ลงเวลาออก') : d.outT ? 'ออก ' + d.outT + ' · ไม่มีเวลาเข้า ส่งขอแก้เวลา' : '';
         return '<div class="item"><b>' + dayLabel(d.date) + '</b><span class="st ' + cls + '">' + esc(tag) + '</span>' +
           (times ? '<br>' + times : '') + (d.shift ? '<br>กะ ' + esc(d.shift) : '') + '</div>';
       }).join('');
@@ -570,6 +574,7 @@ table.wk th.lk{color:#1f3864}
           else if (p.status === 'หยุด' || p.status === 'ลา') { tag = p.leaveType || p.status; cls = 'w'; }
           else if (p.status === 'กำลังทำงาน') { tag = 'กำลังทำงาน'; cls = 'a'; }
           else if (p.status === 'ไม่ลงเวลาออก') { tag = 'ลืมลงเวลาออก'; cls = 'r'; }
+          else if (p.status === 'ไม่ลงเวลาเข้า') { tag = 'ไม่มีเวลาเข้า'; cls = 'r'; }
           else { tag = p.status === 'ปกติ' ? 'ตรงเวลา' : p.status; cls = 'a'; }
           var rm = rmInfo.pending && rmInfo.pending[p.id] ? '<span class="st p">รอ HR อนุมัติเอาออก</span>'
             : (rmInfo.canAsk && p.id ? '<button type="button" class="rm" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ไม่ใช่พนักงาน</button><button type="button" class="rm rs" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">ลาออก</button>' : '');
@@ -854,20 +859,52 @@ table.wk th.lk{color:#1f3864}
     });
   }
 
-  $('goPunch').onclick = function () {
-    if (selfieRequired && !photoData) { show('กรุณาถ่ายรูปนาฬิกาในร้านก่อน', 'err'); return; }
-    busy(true); show('กำลังหาตำแหน่ง GPS...', 'info');
-    getPos().then(function (pos) {
-      show('กำลังบันทึก...', 'info');
-      return call({ action: 'punch', branchId: branchId, lat: pos.coords.latitude, lng: pos.coords.longitude,
-                    accuracy: pos.coords.accuracy, photo: photoData });
-    }).then(function (r) {
+  /* ---------- confirm before saving a tap: staff choose เข้างาน or ออกงาน (stored as IN/OUT) ---------- */
+  var ptPos = null;
+  function hm(d) { var x = new Date(d.getTime() + 7 * 3600000); return ('0' + x.getUTCHours()).slice(-2) + ':' + ('0' + x.getUTCMinutes()).slice(-2); }  // Bangkok time
+  function ptClose() { hide('ptSheet'); hide('ptBack'); ptPos = null; }
+  function ptOpen(pos, nx) {
+    ptPos = pos;
+    var sug = nx && nx.ok ? nx.next : '';
+    $('ptTime').textContent = 'เวลา ' + hm(new Date());
+    $('ptTitle').textContent = sug === 'OUT' ? 'ยืนยันออกงาน?' : sug === 'IN' ? 'ยืนยันเข้างาน?' : 'ลงเวลาเข้าหรือออกงาน?';
+    $('ptHint').textContent = nx && nx.ok && nx.lastText ? 'ครั้งล่าสุดของคุณ: ' + nx.lastText : 'กดปุ่มให้ตรงกับที่ทำจริง ถ้ากดผิดให้ยกเลิก';
+    // the suggested choice goes first and big; the other stays one tap away
+    $('ptIn').className = 'go' + (sug === 'OUT' ? ' dim' : '');
+    $('ptOut').className = 'go out' + (sug === 'IN' ? ' dim' : '');
+    $('ptIn').parentNode.insertBefore(sug === 'OUT' ? $('ptOut') : $('ptIn'), $('ptIn').parentNode.firstChild);
+    open_('ptBack'); open_('ptSheet');
+  }
+  function ptSend(type) {
+    var pos = ptPos; if (!pos) return;
+    ptClose(); busy(true); show('กำลังบันทึก...', 'info');
+    call({ action: 'punch', branchId: branchId, type: type, lat: pos.coords.latitude, lng: pos.coords.longitude,
+           accuracy: pos.coords.accuracy, photo: photoData }).then(function (r) {
       busy(false);
       show(r.message, r.ok ? 'ok' : 'err');
       if (r.ok) { photoData = null; $('preview').classList.add('hide'); $('photoText').classList.remove('hide'); $('photo').value = ''; }
-    }).catch(function () {
+    }).catch(function (e) { busy(false); show('บันทึกไม่สำเร็จ: ' + (e && e.message ? e.message : e), 'err'); });
+  }
+  $('ptIn').onclick = function () { ptSend('IN'); };
+  $('ptOut').onclick = function () { ptSend('OUT'); };
+  $('ptCancel').onclick = function () { ptClose(); show('ยกเลิกแล้ว ยังไม่ได้ลงเวลา', 'info'); };
+  $('ptBack').onclick = $('ptCancel').onclick;
+
+  $('goPunch').onclick = function () {
+    if (selfieRequired && !photoData) { show('กรุณาถ่ายรูปนาฬิกาในร้านก่อน', 'err'); return; }
+    busy(true); show('กำลังหาตำแหน่ง GPS...', 'info');
+    var pos;
+    getPos().then(function (p) {
+      pos = p;
+      return call({ action: 'punchNext', branchId: branchId }).catch(function () { return null; });
+    }, function () {
       busy(false);
       show('อ่านตำแหน่งไม่ได้ กรุณาเปิด Location ให้แอป LINE ในตั้งค่าของมือถือ แล้วลองใหม่', 'err');
+      return 'nogps';
+    }).then(function (nx) {
+      if (nx === 'nogps') return;
+      busy(false); show('', 'info');
+      ptOpen(pos, nx);
     });
   };
 
