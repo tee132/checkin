@@ -13,11 +13,16 @@ header b{font-size:17px;flex:1}header button{background:none;border:0;color:#fff
 main{padding:12px 12px 90px;max-width:560px;margin:0 auto}
 .hello{margin:4px 2px 12px;color:#555;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.tile{background:#fff;border:2px solid #dde3e0;border-radius:14px;padding:12px 4px;text-align:center;font-weight:600;font-size:13.5px;position:relative;cursor:pointer}
-.tile i{display:block;font-style:normal;font-size:28px;margin-bottom:4px}
-.tile.red{border-color:#c0392b;color:#c0392b;background:#fff6f5}
-.badge{position:absolute;top:-7px;right:-5px;background:#e53935;color:#fff;border-radius:11px;font-size:12px;padding:1px 8px}
 h3{font-size:15px;margin:18px 2px 8px;color:#444}
+.sec{background:#fff;border-radius:16px;padding:11px 10px 10px;margin:0 0 11px;box-shadow:0 1px 2px #0001}
+.sec h2{display:flex;align-items:center;gap:7px;margin:0 2px 9px;font-size:15px;color:var(--c)}
+.sec svg,.top svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}.sec h2 svg{width:21px;height:21px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opt{display:block;width:100%;min-height:58px;border:0;border-radius:12px;padding:9px 11px;font:inherit;text-align:left;color:#222;background:var(--b)}
+.opt b,.top b{display:block;font-size:15px;line-height:1.35}.opt span,.top span{display:block;font-size:12.5px;color:#5b6460;line-height:1.35}
+.opt.wide{grid-column:1/-1}.opt.urgent{background:#b92323;color:#fff}.opt.urgent span{color:#ffe3e0}
+.top{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:16px;padding:13px 14px;margin:0 0 11px;font:inherit;text-align:left;color:#fff;background:#17231e}
+.top svg{width:30px;height:30px}.top div{flex:1}.top b{font-size:17px}.top span{color:#c9d6d0}.top em{font-style:normal;font-weight:700;font-size:16px;min-width:30px;text-align:center;background:#e53935;border-radius:15px;padding:3px 9px}
 .card{background:#fff;border-radius:14px;padding:12px;margin:0 0 10px;box-shadow:0 1px 2px #0001}
 label.l{display:block;font-size:13px;color:#666;margin:12px 0 5px}
 select,textarea,input[type=text]{width:100%;border:1px solid #cfd6d3;border-radius:10px;padding:10px;font:inherit;background:#fafbfb}
@@ -58,6 +63,7 @@ var LIFF_ID = '2013002799-hRe7uKEx';
 var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
 var CHECKIN = 'https://liff.line.me/2013002799-hRe7uKEx';
 var STOCK = 'https://liff.line.me/2013002799-QFtibAIb';
+var REPAIR = 'https://liff.line.me/2013002799-HK4ipb8m';   // the repair app (report a repair and follow every repair job)
 var OA = '@379rgljv';
 var ME = null, BR = [], EQ = [], INBOX = 0, retried = false;
 /* Speed, design A (Tee 19 Dec): the saved screen is drawn before LINE is ready. READY resolves after liff.init;
@@ -124,28 +130,63 @@ function route() {
   if (p === 'team') return openUrl(CHECKIN + '?tab=Team');
   return home();
 }
-function tile(i, t, onclick, red, badge) {
-  return '<div class="tile' + (red ? ' red' : '') + '" onclick="' + onclick + '"><i>' + i + '</i>' + t + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</div>';
-}
+/* Home by topic (Tee 27 Dec): one card per topic, every action once, same colours as the LINE menu. */
+var ICON = {
+  wait: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M8.5 13l2.5 2.5 4.5-5"/>',
+  repair: '<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2L15 12l-3-3z"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5c1.8.9 3 2.9 3 5.5"/>',
+  stock: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  help: '<path d="M4 4h16v12H10l-5 4v-4H4z"/><path d="M8 8.5h8M8 12h5"/>'
+};
+function icon(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>'; }
+var OPT = {
+  repair: ['งานซ่อม', 'แจ้งซ่อม / ดูงานซ่อม', 'openUrl(REPAIR)'],
+  sos: ['ด่วน / อันตราย', 'ไฟไหม้ แก๊ส ไฟดูด', "go('report',{type:'sos'})"],
+  checkin: ['ลงเวลา', 'เข้า-ออกงาน แก้เวลา', 'openUrl(CHECKIN)'],
+  leave: ['ลา / แลกกะ', 'ขอลา ขอแลกกะ', "go('leave')"],
+  team: ['ทีมวันนี้', 'ใครมา สาย ขาด ลา', "go('team')"],
+  hr: ['ติดต่อ HR', 'ถาม / แจ้งเรื่อง HR', "go('report',{type:'hr'})"],
+  hrq: ['เรื่อง HR', 'ที่พนักงานแจ้งเข้ามา', "go('mine',{scope:'branch'})"],
+  stock: ['แอปสต็อก', 'นับ รับของ', 'openUrl(STOCK)'],
+  missing: ['ของมีปัญหา', 'ไม่มาส่ง ไม่ครบ เสีย', "go('report',{type:'stock'})"],
+  all: ['ใบงานทั้งหมด', 'ทุกเรื่อง รวมที่ฉันแจ้ง', "go('mine',{scope:'all'})"],
+  branch: ['เรื่องของสาขา', 'รวมเรื่องที่ฉันแจ้ง', "go('mine',{scope:'branch'})"],
+  mine: ['เรื่องที่ฉันแจ้ง', 'ถึงไหนแล้ว', "go('mine')"],
+  ask: ['ถาม Mana', 'พิมพ์ถามได้เลย', "go('ask')"],
+  app: ['แอปมีปัญหา', 'เข้าไม่ได้ กดไม่ไป', "go('report',{type:'app'})"],
+  idea: ['เสนอแนะ / อื่นๆ', 'บอกอะไรก็ได้', "go('report',{type:'idea'})"]
+};
+var SECS = [
+  { k: 'repair', t: 'ซ่อมและความปลอดภัย', c: '#b8431a', b: '#fdf1ec' }, { k: 'people', t: 'เวลาและ HR', c: '#7a3796', b: '#f6eff9' },
+  { k: 'stock', t: 'สต็อก', c: '#1b649b', b: '#edf4fa' }, { k: 'help', t: 'ติดตามเรื่อง / ช่วยเหลือ', c: '#0b6470', b: '#eaf4f5' }
+];
+var HOMES = {
+  staff: { repair: ['repair', 'sos'], people: ['checkin', 'leave', 'hr'], stock: ['stock', 'missing'], help: ['mine', 'ask', 'app', 'idea'] },
+  mgr: { repair: ['repair', 'sos'], people: ['team', 'checkin', 'leave', 'hr'], stock: ['stock', 'missing'], help: ['branch', 'ask', 'app', 'idea'] },
+  hr: { people: ['hrq', 'team', 'checkin', 'leave'], repair: ['repair', 'sos'], help: ['mine', 'ask', 'app', 'idea'] },
+  tech: { repair: ['repair', 'sos'], people: ['checkin', 'leave', 'hr'], help: ['mine', 'ask', 'app', 'idea'] },
+  owner: { repair: ['repair', 'sos'], people: ['team', 'leave', 'hr'], stock: ['stock', 'missing'], help: ['all', 'ask', 'app', 'idea'] }
+};
 function home() {
   $('title').textContent = 'Mana';
-  var r = ME.role, ib = INBOX ? INBOX : '';
-  var top = {
-    staff: [tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('📦', 'สต็อก', "openUrl(STOCK)"), tile('📋', 'เรื่องของฉัน', "go('mine')"),
-      tile('📝', 'ลา / แลกกะ', "go('leave')"), tile('🚨', 'ด่วน / อันตราย', "go('report',{type:'sos'})", 1), tile('💬', 'ถาม Mana', "go('ask')")],
-    mgr: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📋', 'เรื่องของสาขา', "go('mine',{scope:'branch'})"), tile('👥', 'ทีมวันนี้', "go('team')"),
-      tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('📦', 'สต็อก', "openUrl(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")],
-    hr: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('👥', 'เรื่อง HR', "go('mine',{scope:'branch'})"), tile('👥', 'ทีมวันนี้', "go('team')"),
-      tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('📝', 'ลา / แลกกะ', "go('leave')"), tile('💬', 'ถาม Mana', "go('ask')")],
-    tech: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📋', 'งานของฉัน', "go('mine')"), tile('👷', 'งานช่าง', "go('board')"),
-      tile('⏰', 'ลงเวลา', "openUrl(CHECKIN)"), tile('🚨', 'ด่วน / อันตราย', "go('report',{type:'sos'})", 1), tile('💬', 'ถาม Mana', "go('ask')")],
-    owner: [tile('✅', 'รอคุณ', "go('inbox')", 1, ib), tile('📄', 'ใบงานทั้งหมด', "go('mine',{scope:'all'})"), tile('👷', 'งานช่าง', "go('board')"),
-      tile('👥', 'ทีมวันนี้', "go('team')"), tile('📦', 'สต็อก', "openUrl(STOCK)"), tile('💬', 'ถาม Mana', "go('ask')")]
-  }[r] || [];
-  var rep = Object.keys(TYPES).map(function (k) { return tile(TYPES[k].t.split(' ')[0], TYPES[k].t.replace(/^\S+\s/, ''), "go('report',{type:'" + k + "'})", k === 'sos'); });
-  $('main').innerHTML = '<div class="hello">สวัสดี คุณ' + h(ME.name) + ' · ' + h(ME.homeName) + '</div><div class="grid">' + top.join('') + '</div>' +
-    '<h3>แจ้งเรื่อง</h3><div class="grid">' + rep.join('') + '</div>' +
-    (r !== 'staff' ? '<h3>อื่นๆ</h3><div class="grid">' + tile('📋', 'เรื่องที่ฉันแจ้ง', "go('mine')") + tile('📝', 'ลา / แลกกะ', "go('leave')") + '</div>' : '');
+  var r = HOMES[ME.role] ? ME.role : 'staff', H = HOMES[r];
+  var top = r === 'staff' ? '' : '<button class="top" onclick="go(\'inbox\')">' + icon('wait') + '<div><b>รอคุณ</b><span>' +
+    (INBOX ? 'เรื่องที่ต้องอนุมัติ / รับงาน' : 'ไม่มีเรื่องค้าง') + '</span></div>' + (INBOX ? '<em>' + INBOX + '</em>' : '') + '</button>';
+  $('main').innerHTML = '<div class="hello">สวัสดี คุณ' + h(ME.name) + ' · ' + h(ME.homeName) + '</div>' + top + Object.keys(H).map(function (k) {
+    var S = SECS.filter(function (x) { return x.k === k; })[0], l = H[k];
+    return '<section class="sec" style="--c:' + S.c + ';--b:' + S.b + '"><h2>' + icon(k) + S.t + '</h2><div class="opts">' + l.map(function (o, i) {
+      var O = OPT[o];
+      return '<button class="opt' + (o === 'sos' ? ' urgent' : '') + (l.length % 2 && i === l.length - 1 ? ' wide' : '') + '" onclick="' + O[2] + '"><b>' + O[0] + '</b><span>' + O[1] + '</span></button>';
+    }).join('') + '</div></section>';
+  }).join('');
+}
+/* Switch on top of the ticket lists, in place of separate home buttons: everything / what I reported / by technician. */
+function views(on) {
+  var r = ME.role, V = { owner: ['all', 'mine', 'board'], mgr: ['branch', 'mine'], hr: ['branch', 'mine'], tech: ['mine', 'board'] }[r];
+  if (!V) return '';
+  var T = { all: 'ทั้งหมด', branch: r === 'hr' ? 'เรื่อง HR' : 'ของสาขา', mine: r === 'tech' ? 'ของฉัน' : 'ที่ฉันแจ้ง', board: 'แยกตามช่าง' };
+  return '<div class="chips" style="margin:0 0 10px">' + V.map(function (v) {
+    return '<span class="chip' + (v === on ? ' on' : '') + '" onclick="' + (v === 'board' ? "go('board')" : "go('mine',{scope:'" + v + "'})") + '">' + T[v] + '</span>'; }).join('') + '</div>';
 }
 
 /* ---------- report ---------- */
@@ -293,7 +334,7 @@ function mine(scope) {
 function drawMine() {
   var o = MINE.filter(function (x) { return x.open; }), c = MINE.filter(function (x) { return !x.open; }), list = MTAB === 'open' ? o : c;
   var more = list.length > MSHOW ? '<button class="btn ghost more" onclick="MSHOW+=20;drawMine()">ดูเพิ่ม (เหลือ ' + (list.length - MSHOW) + ')</button>' : '';
-  $('main').innerHTML = staleNote(MSTALE) + '<div class="tabs"><span class="' + (MTAB === 'open' ? 'on' : '') + '" onclick="MTAB=\'open\';MSHOW=20;drawMine()">เปิดอยู่ ' + o.length + '</span>' +
+  $('main').innerHTML = views(q('scope') || 'mine') + staleNote(MSTALE) + '<div class="tabs"><span class="' + (MTAB === 'open' ? 'on' : '') + '" onclick="MTAB=\'open\';MSHOW=20;drawMine()">เปิดอยู่ ' + o.length + '</span>' +
     '<span class="' + (MTAB === 'closed' ? 'on' : '') + '" onclick="MTAB=\'closed\';MSHOW=20;drawMine()">ปิดแล้ว ' + c.length + '</span></div>' +
     (list.length ? list.slice(0, MSHOW).map(itemCard).join('') + more : '<div class="empty">ไม่มีเรื่อง</div>');
 }
@@ -411,9 +452,9 @@ function board() {
   });
 }
 function drawBoard(r) {
-    $('main').innerHTML = (r.groups || []).map(function (g) {
+    $('main').innerHTML = views('board') + ((r.groups || []).map(function (g) {
       return '<h3>' + (g.tech ? '👷 ' + h(g.tech) : '⚠️ ยังไม่มีช่าง') + ' · ' + g.items.length + ' งาน</h3>' + g.items.map(itemCard).join('');
-    }).join('') || '<div class="empty">ไม่มีงานซ่อมค้าง 🎉</div>';
+    }).join('') || '<div class="empty">ไม่มีงานซ่อมค้าง 🎉</div>');
 }
 
 /* ---------- ask Mana ---------- */
