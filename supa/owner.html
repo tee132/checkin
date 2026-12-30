@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ภาพรวมพนักงาน</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Sukhumvit Set", "Noto Sans Thai", Tahoma, sans-serif; background: #f4f5f7; color: #101828; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 12px 48px; }
+  header { position: sticky; top: 0; z-index: 5; background: #f4f5f7; padding: 14px 0 8px; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  h1 { font-size: 19px; margin: 0; }
+  .sub { font-size: 12px; color: #667085; margin-top: 2px; }
+  .icon { border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; padding: 7px 12px; font-size: 14px; }
+  .tabs { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; }
+  .tabs button { flex: 1 0 auto; padding: 9px 12px; border: 0; background: #e4e7ec; border-radius: 999px; font-size: 14px; color: #344054; white-space: nowrap; }
+  .tabs button.on { background: #101828; color: #fff; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: #f04438; color: #fff; font-size: 11px; line-height: 18px; }
+  .box { background: #fff; border-radius: 16px; padding: 14px; margin-top: 12px; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
+  .h { font-weight: 700; font-size: 15px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  .h small { font-weight: 400; color: #667085; font-size: 12px; }
+  .hero { display: flex; gap: 14px; align-items: center; }
+  .ring { width: 108px; height: 108px; flex: 0 0 auto; }
+  .ring text { font-family: inherit; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; }
+  .stat { border-radius: 12px; padding: 8px 10px; background: #f9fafb; }
+  .stat b { font-size: 20px; display: block; }
+  .stat span { font-size: 12px; color: #475467; }
+  .s-red b { color: #d92d20; } .s-amb b { color: #dc6803; } .s-gry b { color: #475467; } .s-blu b { color: #1570ef; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #f2f4f7; }
+  .row:first-of-type { border-top: 0; }
+  .grow { flex: 1; min-width: 0; }
+  .nm { font-weight: 600; font-size: 14px; }
+  .mt { font-size: 12px; color: #667085; margin-top: 2px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; display: inline-block; }
+  .c-green { background: #12b76a; } .c-yellow { background: #f79009; } .c-red { background: #f04438; } .c-grey { background: #d0d5dd; }
+  .sig { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; font-size: 13px; }
+  .sig .dot { margin-top: 3px; } .sig b { display: block; font-size: 13px; }
+  .steps { display: flex; gap: 4px; margin-top: 6px; } .steps i { flex: 1; height: 6px; border-radius: 999px; background: #e4e7ec; display: block; } .steps i.on { background: #12b76a; }
+  .cols { display: flex; align-items: flex-end; gap: 4px; height: 70px; margin-top: 8px; } .cols div { flex: 1; text-align: center; font-size: 9px; color: #98a2b3; }
+  .cols i { display: block; border-radius: 4px 4px 0 0; margin-bottom: 3px; }
+  .tag { font-size: 11px; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .t-red { background: #fef3f2; color: #b42318; } .t-amb { background: #fffaeb; color: #b54708; } .t-gry { background: #f2f4f7; color: #475467; } .t-grn { background: #ecfdf3; color: #067647; }
+  .bar { height: 8px; border-radius: 999px; background: #f2f4f7; overflow: hidden; display: flex; margin-top: 6px; }
+  .bar i { display: block; height: 100%; }
+  .btns { display: flex; gap: 8px; margin-top: 10px; }
+  .ok, .no, .all { flex: 1; border: 0; border-radius: 10px; padding: 10px; font-size: 14px; font-weight: 600; }
+  .ok { background: #12b76a; color: #fff; } .no { background: #f2f4f7; color: #b42318; }
+  .all { background: #101828; color: #fff; margin-top: 4px; width: 100%; }
+  .all.arm, .ok.arm { background: #dc6803; }
+  .req { border: 1px solid #eaecf0; border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .req.gone { opacity: .45; pointer-events: none; }
+  .quota { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 6px; }
+  .quota i { width: 9px; height: 9px; border-radius: 3px; background: #e4e7ec; display: block; }
+  .quota i.u { background: #1570ef; } .quota i.n { background: #f79009; } .quota i.x { background: #d92d20; }
+  .grid2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .kpi { text-align: center; background: #f9fafb; border-radius: 12px; padding: 10px 4px; }
+  .kpi b { display: block; font-size: 20px; } .kpi span { font-size: 11px; color: #475467; }
+  .empty { color: #98a2b3; text-align: center; padding: 14px 0; font-size: 14px; }
+  .note { font-size: 12px; color: #667085; margin-top: 8px; line-height: 1.5; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: #667085; margin-bottom: 4px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 3px; vertical-align: -1px; }
+  .msg { background: #fff; border-radius: 16px; padding: 22px; text-align: center; margin-top: 40px; color: #475467; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #101828; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; display: none; z-index: 9; }
+  details summary { cursor: pointer; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  .t-hero { background: linear-gradient(135deg,#101828,#1d2939); color: #fff; border-radius: 20px; padding: 18px; margin-top: 12px; }
+  .t-hero .big { font-size: 44px; font-weight: 800; line-height: 1; } .t-hero .lbl { font-size: 13px; color: #d0d5dd; margin-top: 4px; }
+  .t-hero .kp { display: flex; gap: 18px; margin-top: 14px; } .t-hero .kp b { font-size: 18px; display: block; } .t-hero .kp span { font-size: 11px; color: #98a2b3; }
+  .stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin-top: 14px; background: #344054; } .stack i { display: block; height: 100%; }
+  .lg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: #d0d5dd; } .lg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .box .lg { color: #475467; }
+  .alerts { display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding-bottom: 2px; }
+  .alert { flex: 0 0 auto; background: #fff; border-radius: 14px; padding: 10px 12px; border-left: 4px solid #f79009; font-size: 12px; color: #475467; max-width: 220px; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
+  .alert b { display: block; font-size: 18px; color: #101828; } .alert.r { border-color: #f04438; } .alert.b { border-color: #1570ef; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chip { background: #f2f4f7; border-radius: 999px; padding: 5px 10px; font-size: 12px; color: #344054; } .chip b { margin-left: 4px; color: #101828; }
+  .stn { background: #fff; border-radius: 16px; margin-top: 10px; box-shadow: 0 1px 2px rgba(16,24,40,.06); overflow: hidden; }
+  .stn > summary { padding: 14px; display: flex; gap: 12px; align-items: center; }
+  .stn .num { width: 46px; height: 46px; border-radius: 14px; background: #f2f4f7; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .stn .num b { font-size: 17px; line-height: 1; } .stn .num span { font-size: 10px; color: #667085; }
+  .stn .chev { color: #98a2b3; transition: transform .2s; } .stn[open] .chev { transform: rotate(90deg); }
+  .mini { display: flex; height: 5px; border-radius: 999px; overflow: hidden; margin-top: 6px; background: #f2f4f7; } .mini i { display: block; }
+  .shopc { margin: 0 14px 12px; border: 1px solid #eaecf0; border-radius: 14px; padding: 10px 12px; }
+  .shopc .sh { display: flex; align-items: center; gap: 8px; } .shopc .sh .nm { flex: 1; }
+  .ub { width: 8px; height: 28px; border-radius: 4px; flex: 0 0 auto; }
+  .av { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .p { width: 64px; text-align: center; font-size: 11px; color: #344054; }
+  .p .c { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 3px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: #fff; position: relative; }
+  .p .c.off { opacity: .45; } .p .c em { position: absolute; right: -3px; bottom: -3px; font-style: normal; font-size: 12px; }
+  .rt { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 11px; margin-top: 8px; table-layout: fixed; }
+  .rt th { font-weight: 600; color: #667085; font-size: 10px; padding: 2px 0; }
+  .rt td { text-align: center; border-radius: 6px; padding: 4px 0; line-height: 1.2; }
+  .rt td.n { text-align: left; font-weight: 600; color: #344054; background: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 64px; }
+  .p small { display: block; color: #98a2b3; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <div><h1>ภาพรวมพนักงาน</h1><div class="sub" id="when">กำลังโหลด…</div></div>
+      <button class="icon" onclick="load()">↻</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+  </header>
+  <div id="app"><div class="msg">กำลังโหลดข้อมูล…</div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+  var LIFF_ID = '2013002799-hRe7uKEx';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
+  /* ---------- which server: backend.json decides. Unreadable = what it said last time, else BK_DEFAULT ---------- */
+  var BK_FILE = 'backend.json', BK_DEFAULT = 'gas', BK_SUPA = 'https://dlcmywfvpxelgvtkbtll.supabase.co/functions/v1/';
+  var bkRead = null, bkAt = 0, bkJob = null;
+  function bkFrom(j) {
+    // only on the test path (/supa/) may the address choose: ?backend=supabase or ?backend=gas
+    var o = /\/supa\//.test(location.pathname) && /[?&]backend=(supabase|gas)(&|$)/.exec(location.search);
+    var supa = (o ? o[1] : j.backend) === 'supabase';
+    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') : API_URL, mana: j.mana === 'supabase' };
+  }
+  function backend() {
+    if (bkRead && Date.now() - bkAt < 60000) return Promise.resolve(bkFrom(bkRead));
+    if (!bkJob) {
+      var key = 'ci_backend:' + new URL(BK_FILE, location.href).pathname;
+      var stop = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (stop) stop.abort(); }, 3000);
+      bkJob = fetch(BK_FILE + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store', signal: stop ? stop.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error('backend.json'); return r.json(); })
+        .then(function (j) {
+          if (j.backend !== 'gas' && j.backend !== 'supabase') throw new Error('backend.json');
+          try { localStorage.setItem(key, JSON.stringify(j)); } catch (e) { /* storage blocked */ }
+          return j;
+        })
+        .catch(function () {
+          var last = null;
+          try { last = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { /* storage blocked */ }
+          return bkRead || last || { backend: BK_DEFAULT };
+        })
+        .then(function (j) { clearTimeout(timer); bkJob = null; bkRead = j; bkAt = Date.now(); return j; });
+    }
+    return bkJob.then(bkFrom);
+  }
+  backend();
+  var D = null, TAB = 'mgr', OPEN = null, ARM = null, BUSY = false;
+  var COL = { in: '#12b76a', done: '#98a2b3', late: '#f79009', abs: '#f04438', noapp: '#7a5af8', up: '#e4e7ec' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function toast(t) { var el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, 2500); }
+  function thDate(s) { var m = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']; var p = String(s).split('-'); return p.length < 3 ? s : Number(p[2]) + ' ' + m[Number(p[1])]; }
+
+  function api(payload) {
+    payload.idToken = liff.getIDToken();
+    return backend().then(function (b) { return fetch(b.url, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }); })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok && res.expired) { liff.logout(); liff.login({ redirectUri: location.href }); throw new Error('relogin'); }
+        return res;
+      });
+  }
+
+  function load() {
+    $('when').textContent = 'กำลังโหลด…';
+    api({ action: 'owner' }).then(function (res) {
+      if (!res.ok) {
+        $('app').innerHTML = '<div class="msg">' + esc(res.message) + (res.denied ? '<br><br>ถ้าเป็นเจ้าของ ให้เปิดลิงก์ลงเวลา HQ แล้วผูก LINE ด้วย PIN ก่อน 1 ครั้ง' : '') + '</div>';
+        $('when').textContent = ''; return;
+      }
+      D = res; ARM = null; render();
+    }).catch(function (e) { if (e.message !== 'relogin') $('app').innerHTML = '<div class="msg">โหลดไม่สำเร็จ แตะ ↻ อีกครั้ง</div>'; });
+  }
+
+  function render() {
+    var pending = D.todo.leave.length + D.todo.adj.length, S = D.score;
+    $('when').textContent = 'คุณ' + D.me + ' · ' + thDate(D.today) + ' · ' + D.at + ' น.';
+    $('tabs').innerHTML = [['mgr', 'ผู้จัดการ'], ['approve', 'รออนุมัติ' + (pending ? '<span class="badge">' + pending + '</span>' : '')], ['month', 'เดือนนี้'], ['shift', 'ตารางกะ'], ['rlog', 'บันทึกเปลี่ยนกะ'], ['rollout', 'ขยายระบบ'], ['team', 'สรุปทีม']]
+      .map(function (t) { return '<button class="' + (TAB === t[0] ? 'on' : '') + '" onclick="TAB=\'' + t[0] + '\';ARM=null;render();scrollTo(0,0)">' + t[1] + '</button>'; }).join('');
+    if (TAB === 'shift' && !D.roster) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บตารางกะจึงยังไม่มีข้อมูล</div>'; return; }
+    if (TAB === 'rlog') { $('app').innerHTML = rlogTab(); return; }
+    if (TAB !== 'approve' && TAB !== 'shift' && !S) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน (Scorecard.gs) แท็บนี้จึงยังไม่มีข้อมูล</div>'; return; }
+    if (TAB === 'team' && !S.org) { $('app').innerHTML = '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บสรุปทีมจึงยังไม่มีข้อมูล</div>'; return; }
+    $('app').innerHTML = TAB === 'mgr' ? mgr() : TAB === 'approve' ? approve() : TAB === 'month' ? month() : TAB === 'team' ? team() : TAB === 'shift' ? shifts() : rollout();
+  }
+
+
+  /* ---------- สรุปทีม: org chart + headcount ---------- */
+  var UC = { HQ: '#101828', OFC: '#7a5af8', AMZ: '#12b76a', FOOD: '#f79009', TECH: '#1570ef' };
+  function team() {
+    var O = D.score.org, h = '', shops = 0, linked = 0, noStn = [], unl = 0;
+    O.stations.forEach(function (S) { shops += S.shops.length; linked += S.linked; unl += S.staff - S.linked; if (S.hasOffice && !S.stationMgr.length) noStn.push(S.name); });
+    var tot = O.total || 1, l1 = O.tenure.filter(function (x) { return /ต่ำกว่า|1-3/.test(x.k); }).reduce(function (a, x) { return a + x.n; }, 0);
+    var stack = function (list, colorOf, labelOf, cls) {
+      var sum = list.reduce(function (a, x) { return a + x.n; }, 0) || 1;
+      return '<div class="' + (cls || 'stack') + '">' + list.filter(function (x) { return x.n; }).map(function (x) { return '<i style="width:' + (x.n * 100 / sum) + '%;background:' + colorOf(x) + '"></i>'; }).join('') + '</div>' +
+        (labelOf ? '<div class="lg">' + list.filter(function (x) { return x.n; }).map(function (x) { return '<span><i style="background:' + colorOf(x) + '"></i>' + esc(labelOf(x)) + ' ' + x.n + '</span>'; }).join('') + '</div>' : '');
+    };
+    h += '<div class="t-hero"><div class="big">' + O.total + '</div><div class="lbl">พนักงานในระบบ · ไม่รวมเจ้าของ ไม่รวมน้ำมันและ 7-11</div>' +
+      '<div class="kp"><div><b>' + O.stations.length + '</b><span>สถานี</span></div><div><b>' + shops + '</b><span>ร้าน/หน่วย</span></div><div><b>' + Math.round(linked * 100 / tot) + '%</b><span>ผูก LINE</span></div><div><b>' + Math.round(l1 * 100 / tot) + '%</b><span>อายุงาน &lt; 3 ปี</span></div></div>' +
+      stack(O.byUnit, function (x) { return UC[x.unit] || '#98a2b3'; }, function (x) { return x.name; }) + '</div>';
+    var al = [];
+    if (noStn.length) al.push('<div class="alert r"><b>' + noStn.length + ' สถานี</b>ยังไม่มีผู้จัดการปั๊ม: ' + esc(noStn.join(', ')) + '</div>');
+    if (O.noMgr.length) al.push('<div class="alert r"><b>' + O.noMgr.length + ' หน่วย</b>ไม่มีผู้จัดการ เจ้าของดูแลเอง</div>');
+    if (unl) al.push('<div class="alert"><b>' + unl + ' คน</b>ยังไม่ผูก LINE</div>');
+    var emptyShops = 0; O.stations.forEach(function (S) { S.shops.forEach(function (b) { if (!b.staff.length) emptyShops++; }); });
+    if (emptyShops) al.push('<div class="alert b"><b>' + emptyShops + ' ร้าน</b>ยังไม่มีพนักงานลงทะเบียน</div>');
+    if (al.length) h += '<div class="alerts">' + al.join('') + '</div>';
+    h += '<div class="box"><div class="h">ตำแหน่ง <small>ตามที่พนักงานกรอกฟอร์ม</small></div><div class="chips">' +
+      O.byPos.map(function (x) { return '<span class="chip">' + esc(x.pos) + '<b>' + x.n + '</b></span>'; }).join('') + '</div>' +
+      '<div class="h" style="margin-top:14px">อายุงาน</div>' + stack(O.tenure, function (x) { return { 'ไม่ระบุ': '#d0d5dd', 'ต่ำกว่า 1 ปี': '#fec84b', '1-3 ปี': '#f79009', '3-10 ปี': '#2e90fa', '10 ปีขึ้นไป': '#1849a9' }[x.k]; }, function (x) { return x.k; }, 'stack" style="background:#f2f4f7') + '</div>';
+    h += '<div class="h" style="margin:18px 2px 0">ผังองค์กร <small>แตะสถานีเพื่อดูทีม</small></div>';
+    O.stations.forEach(function (S) {
+      var byU = {}; S.shops.forEach(function (b) { byU[b.unit] = (byU[b.unit] || 0) + b.staff.length; });
+      var mini = Object.keys(byU).map(function (u) { return { unit: u, n: byU[u] }; });
+      h += '<details class="stn"><summary><div class="num"><b>' + S.staff + '</b><span>คน</span></div><div class="grow"><div class="nm">' + esc(S.name) + '</div>' +
+        '<div class="mt">' + (S.stationMgr.length ? 'ผู้จัดการปั๊ม ' + esc(S.stationMgr.join(', ')) : S.hasOffice ? '<span style="color:#b42318">ยังไม่มีผู้จัดการปั๊ม</span>' : S.shops.some(function (b) { return b.unit === 'HQ'; }) ? 'สำนักงานใหญ่ · เจ้าของดูแล' : 'ร้านเดี่ยว ไม่มีปั๊ม') + ' · ' + S.shops.length + ' หน่วย' + (S.staff - S.linked ? ' · ยังไม่ผูก ' + (S.staff - S.linked) : '') + '</div>' +
+        stack(mini, function (x) { return UC[x.unit] || '#98a2b3'; }, null, 'mini') + '</div><span class="chev">›</span></summary>';
+      S.shops.forEach(function (b) {
+        h += '<div class="shopc"><div class="sh"><span class="ub" style="background:' + (UC[b.unit] || '#98a2b3') + '"></span><div class="nm">' + esc(b.name) +
+          '<div class="mt">' + esc(b.unitName) + ' · ผู้จัดการ ' + (b.managers.length ? esc(b.managers.join(', ')) : 'เจ้าของ') + '</div></div><span class="tag ' + (b.staff.length ? 't-gry' : 't-amb') + '">' + b.staff.length + ' คน</span></div>';
+        if (b.staff.length) h += '<div class="av">' + b.staff.map(function (p) {
+          var n = p.nick || p.name; return '<div class="p"><div class="c' + (p.linked ? '' : ' off') + '" style="background:' + (UC[b.unit] || '#667085') + '">' + esc(n.slice(0, 2)) + (p.isMgr ? '<em>⭐</em>' : '') + '</div>' +
+            esc(n) + '<small>' + esc(p.pos || '–') + '</small><small>' + (p.years == null ? '–' : p.years + ' ปี') + '</small></div>';
+        }).join('') + '</div>';
+        h += '</div>';
+      });
+      h += '</details>';
+    });
+    h += '<div class="note">⭐ ผู้จัดการ · วงจาง = ยังไม่ผูก LINE · ตำแหน่งและอายุงานมาจากฟอร์มพนักงาน</div>';
+    return h;
+  }
+
+  /* ---------- บันทึกเปลี่ยนกะ: read-only log of shift change requests (RosterLock.gs rlOwnerLog_) ---------- */
+  function rlogTab() {
+    var L = D.rlog;
+    if (!L) return '<div class="msg">ยังไม่ได้อัปเดตระบบหลังบ้าน แท็บนี้จึงยังไม่มีข้อมูล</div>';
+    var h = '<div class="box"><div class="h">บันทึกเปลี่ยนกะ 30 วัน <small>ดูอย่างเดียว · ผู้จัดการปั๊มเป็นผู้อนุมัติ</small></div>' +
+      '<div class="note">ตารางกะล็อกเองวันเสาร์ 12:00 ก่อนสัปดาห์เริ่ม หลังล็อกถ้าจะเปลี่ยน ผู้จัดการร้านขอ ผู้จัดการปั๊มอนุมัติ สาขาที่ไม่มีผู้จัดการปั๊ม บันทึกทันทีและแสดงที่นี่</div></div>';
+    if (!L.length) return h + '<div class="msg">ยังไม่มีรายการใน 30 วันนี้</div>';
+    var col = function (s) { return s === 'อนุมัติแล้ว' ? '#12b76a' : s === 'ไม่อนุมัติ' ? '#d92d20' : (s === 'รออนุมัติ' || s === 'รอผู้จัดการปั๊ม') ? '#f79009' : '#667085'; };
+    return h + L.map(function (x) {
+      return '<div class="box"><div class="h">' + esc(x.branch) + ' <small>' + esc(x.at) + '</small></div>' +
+        '<div><b style="color:' + col(x.status) + '">' + esc(x.kind === 'WEEK' ? 'ตารางทั้งสัปดาห์ · ' : '') + esc(x.status) + '</b>' +
+        (x.decider ? ' · ' + esc(x.decider) + (x.decidedAt ? ' ' + esc(x.decidedAt) : '') : '') + '</div>' +
+        '<div>ผู้ขอ: ' + esc(x.by) + (x.reason ? ' · เหตุผล: ' + esc(x.reason) : '') + '</div>' +
+        (x.items.length ? '<div style="margin-top:4px">' + x.items.map(function (t) { return '• ' + esc(t); }).join('<br>') + '</div>' : '') +
+        (x.note ? '<div class="note">' + esc(x.note) + '</div>' : '') + '</div>';
+    }).join('');
+  }
+
+  /* ---------- ตารางกะ: ดูอย่างเดียว ---------- */
+  function shifts() {
+    var R = D.roster, h = '', all = 0, set = 0;
+    var list = R.branches.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'th'); });
+    list.forEach(function (b) { if (!b.fixed) b.staff.forEach(function (p) { p.cells.forEach(function (c) { all++; if (c) set++; }); }); });
+    h += '<div class="box"><div class="h">ตารางกะ 7 วัน <small>' + thDate(R.days[0].d) + ' ถึง ' + thDate(R.days[6].d) + ' · ดูอย่างเดียว</small></div>' +
+      '<div class="grid2" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><b>' + list.length + '</b><span>หน่วย</span></div>' +
+      '<div class="kpi"><b style="color:#067647">' + (all ? Math.round(set * 100 / all) : 0) + '%</b><span>ช่องที่จัดแล้ว</span></div>' +
+      '<div class="kpi"><b style="color:#d92d20">' + list.filter(function (b) { return !b.fixed && !b.staff.some(function (p) { return p.cells.some(Boolean); }); }).length + '</b><span>หน่วยที่ยังไม่จัดเลย</span></div></div>' +
+      '<div class="lg" style="margin-top:10px"><span><i style="background:#d1fadf"></i>มีกะ</span><span><i style="background:#e4e7ec"></i>หยุด</span><span><i style="background:#fef0c7"></i>ลา</span><span><i style="background:#fff;border:1px solid #d0d5dd"></i>ยังไม่จัด</span></div></div>';
+    var cell = function (c) {
+      if (!c) return '<td style="color:#d0d5dd;border:1px dashed #eaecf0">–</td>';
+      if (c === 'หยุด') return '<td style="background:#e4e7ec;color:#475467">หยุด</td>';
+      if (c === 'ลา') return '<td style="background:#fef0c7;color:#b54708">ลา</td>';
+      var t = String(c).split('-');
+      return '<td style="background:#d1fadf;color:#05603a">' + esc(t[0]) + (t[1] ? '<br><span style="opacity:.7">' + esc(t[1]) + '</span>' : '') + '</td>';
+    };
+    list.forEach(function (b) {
+      var n = 0, f = 0; b.staff.forEach(function (p) { p.cells.forEach(function (c) { n++; if (c) f++; }); });
+      var pc = n ? Math.round(f * 100 / n) : 0;
+      h += '<details class="stn"><summary><div class="grow"><div class="nm">' + esc(b.name) + '</div><div class="mt">' + b.staff.length + ' คน · ' +
+        (b.fixed ? 'เวลาคงที่ ' + esc(b.hours) + ' ไม่ต้องจัดกะ' : 'จัดแล้ว ' + f + '/' + n + ' ช่อง') + '</div></div>' +
+        (b.fixed ? '<span class="tag t-gry">คงที่</span>' : '<span class="tag ' + (pc >= 100 ? 't-grn' : pc >= 50 ? 't-amb' : 't-red') + '">' + pc + '%</span>') + '<span class="chev">›</span></summary>' +
+        '<div style="padding:0 10px 12px;overflow-x:auto"><table class="rt"><tr><th class="n"></th>' + R.days.map(function (x) { return '<th>' + x.wd + '<br>' + Number(x.d.slice(8)) + '</th>'; }).join('') + '</tr>' +
+        b.staff.map(function (p) { return '<tr><td class="n">' + esc(p.name) + '</td>' + p.cells.map(function (c) { return !c && b.fixed ? '<td style="background:#f9fafb;color:#98a2b3">ปกติ</td>' : cell(c); }).join('') + '</tr>'; }).join('') + '</table></div></details>';
+    });
+    return h;
+  }
+
+  /* ---------- ผู้จัดการ ---------- */
+  var CTH = { green: 'ดี', yellow: 'ต้องดู', red: 'ต้องแก้', grey: 'ยังไม่มีข้อมูล' };
+  function mgr() {
+    var S = D.score, c = S.count, h = '';
+    h += '<div class="box"><div class="h">ผู้จัดการดูแลทีมเองได้ไหม <small>' + S.rules.scored.join(', ') + ' · ' + S.rules.window + ' วันล่าสุด</small></div><div class="grid2" style="grid-template-columns:repeat(3,1fr)">' +
+      '<div class="kpi"><b style="color:#067647">' + c.green + '</b><span>🟢 ดี</span></div>' +
+      '<div class="kpi"><b style="color:#dc6803">' + c.yellow + '</b><span>🟡 ต้องดู</span></div>' +
+      '<div class="kpi"><b style="color:#d92d20">' + c.red + '</b><span>🔴 ต้องแก้</span></div></div>' +
+      '<div class="note">สีรวม = สัญญาณที่แย่ที่สุดใน 4 ข้อ: ทีมใช้แอป · ทีมลงเวลาเข้า-ออก · ทีมตรงเวลา · ผู้จัดการตอบคำขอใน 24 ชม. และตั้งตารางกะ แตะแถวเพื่อดูเหตุผล</div></div>';
+    h += '<div class="box">' + S.managers.map(function (x) {
+      var open = OPEN === x.id;
+      return '<div class="row" style="display:block;cursor:pointer" onclick="OPEN=OPEN===\'' + esc(x.id) + '\'?null:\'' + esc(x.id) + '\';render()">' +
+        '<div style="display:flex;align-items:center;gap:10px"><span class="dot c-' + x.color + '"></span><div class="grow"><div class="nm">' + esc(x.manager) + ' <span class="mt">' + esc(x.branch) + '</span></div>' +
+        '<div class="mt">' + x.signals.map(function (g) { return '<span class="dot c-' + g.c + '" style="width:8px;height:8px;margin-right:2px"></span>'; }).join('') +
+        ' ' + CTH[x.color] + (x.thin ? ' · ข้อมูลน้อย' : '') + '</div></div><span class="mt">' + (open ? '▲' : '▼') + '</span></div>' +
+        (open ? '<div style="margin:8px 0 2px 22px">' + x.signals.map(function (g) { return '<div class="sig"><span class="dot c-' + g.c + '"></span><div><b>' + esc(g.k) + '</b><span class="mt">' + esc(g.t) + '</span></div></div>'; }).join('') +
+          (x.misses.length ? '<div class="mt" style="margin-top:6px;line-height:1.6">เรื่องล่าสุด: ' + x.misses.map(function (m) { return thDate(m.d) + ' ' + esc(m.who.split(' ')[0]) + ' ' + esc(m.what); }).join(' · ') + '</div>' : '') + '</div>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+    var t = S.rules.th;
+    h += '<div class="box"><div class="h">เกณฑ์สี <small>เจ้าของยืนยัน 8 ธ.ค. · ใช้ทบทวน ยังไม่ผูกเงินเดือน</small></div><div class="note" style="margin-top:0">' +
+      '🟢 ผูก LINE ' + t.linked[0] + '% · 🟡 ≥' + t.linked[1] + '%<br>' +
+      '🟢 มาตามกะ ≥' + t.attend[0] + '% และไม่ลงเวลาออก ≤' + t.forgot[0] + '% · 🟡 ≥' + t.attend[1] + '% / ≤' + t.forgot[1] + '%<br>' +
+      '🟢 ตรงเวลา ≥' + t.ontime[0] + '% · 🟡 ≥' + t.ontime[1] + '% (สายเกิน ' + S.rules.grace + ' นาที)<br>' +
+      '🟢 ตารางกะล่วงหน้า ≥' + t.roster[0] + ' วัน และไม่มีคำขอค้างเกิน ' + t.req[0] + ' ชม. · 🟡 ' + t.roster[1] + ' วัน / ' + t.req[1] + ' ชม.<br>' +
+      'ไม่นับเจ้าของ วันแรกที่เริ่มใช้ระบบ และคนที่ยังไม่ผูก LINE (นับเป็น "ยังไม่ใช้แอป" ไม่ใช่ "ขาด")</div></div>';
+    return h;
+  }
+
+  /* ---------- รออนุมัติ ---------- */
+  function quota(used, extra) {
+    var q = D.quota, h = '<span class="quota">';
+    for (var i = 0; i < Math.max(q, used + extra); i++) h += '<i class="' + (i < used ? (i >= q ? 'x' : 'u') : (i < used + extra ? (i >= q ? 'x' : 'n') : '')) + '"></i>';
+    return h + '</span>';
+  }
+  function approve() {
+    var L = D.todo.leave, A = D.todo.adj, h = '';
+    if (!L.length && !A.length) return '<div class="box"><div class="empty">ไม่มีรายการรออนุมัติ ✅</div></div>' + doneList();
+    var all = L.map(function (x) { return { kind: 'leave', id: x.id }; }).concat(A.map(function (x) { return { kind: 'adj', id: x.id }; }));
+    h += '<div class="box"><div class="h">รออนุมัติทั้งหมด <small>' + all.length + ' รายการ</small></div>' +
+      '<button class="all' + (ARM === 'ALL' ? ' arm' : '') + '" onclick="arm(\'ALL\')">' + (ARM === 'ALL' ? 'แตะอีกครั้งเพื่อยืนยัน อนุมัติ ' + all.length + ' รายการ' : '✓ อนุมัติทั้งหมด') + '</button>' +
+      '<div class="note">วันหยุดเกินโควตา ' + D.quota + ' วัน/เดือน จะแสดงเป็นสีแดง ควรดูทีละใบก่อน</div></div>';
+    if (L.length) h += '<div class="box"><div class="h">🗓 ขอวันหยุด / ลา <small>' + L.length + '</small></div>' + L.map(function (x) {
+      var over = x.used + x.days > D.quota;
+      return '<div class="req" id="r_' + esc(x.id) + '"><div class="nm">' + esc(x.who.name) + ' <span class="mt">' + esc(x.who.branch) + '</span></div>' +
+        '<div class="mt">' + esc(x.type) + ' ' + thDate(x.from) + (x.to !== x.from ? ' ถึง ' + thDate(x.to) : '') + ' (' + x.days + ' วัน)' + (x.reason ? ' · ' + esc(x.reason) : '') + '</div>' +
+        '<div class="mt">ใช้ไปแล้ว ' + x.used + '/' + D.quota + ' วัน' + quota(x.used, x.days) + (over ? ' <span class="tag t-red">เกินโควตา</span>' : '') + '</div>' +
+        btns('leave', x.id) + '</div>';
+    }).join('') + '</div>';
+    if (A.length) h += '<div class="box"><div class="h">⏱ ขอแก้เวลา <small>' + A.length + '</small></div>' + A.map(function (x) {
+      return '<div class="req" id="r_' + esc(x.id) + '"><div class="nm">' + esc(x.who.name) + ' <span class="mt">' + esc(x.who.branch) + '</span></div>' +
+        '<div class="mt">ขอลงเวลา' + x.type + ' ' + esc(x.at) + '</div><div class="mt">เหตุผล: ' + esc(x.reason || '-') + '</div>' + btns('adj', x.id) + '</div>';
+    }).join('') + '</div>';
+    return h + doneList();
+  }
+  function doneList() {
+    var X = D.todo.done || [];
+    if (!X.length) return '';
+    return '<div class="box"><div class="h">📋 ตัดสินแล้ว 7 วันล่าสุด <small>' + X.length + ' รายการ · ไม่รวมวันหยุดจากตารางกะ</small></div>' + X.map(function (x) {
+      var what = x.kind === 'leave' ? '🗓 ' + esc(x.type) + ' ' + thDate(x.from) + (x.to !== x.from ? ' ถึง ' + thDate(x.to) : '') + ' (' + x.days + ' วัน)'
+        : '⏱ แก้เวลา' + x.type + ' ' + thDate(String(x.time).slice(0, 10)) + ' ' + String(x.time).slice(11, 16);
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span class="nm">' + esc(x.who ? x.who.name : '') + ' <span class="mt">' + esc(x.who ? x.who.branch : '') + '</span></span>' +
+        '<span class="tag ' + (x.st === 'อนุมัติ' ? 't-grn' : 't-red') + '">' + esc(x.st) + '</span></div>' +
+        '<div class="mt">' + what + (x.reason ? ' · ' + esc(x.reason) : '') + '</div>' +
+        '<div class="mt">โดย ' + esc(x.by || '-') + ' · ' + thDate(String(x.at).slice(0, 10)) + ' ' + String(x.at).slice(11, 16) + ' น.</div></div>';
+    }).join('') + '</div>';
+  }
+  function btns(kind, id) {
+    return '<div class="btns"><button class="no" onclick="decide([{kind:\'' + kind + '\',id:\'' + esc(id) + '\'}],\'ไม่อนุมัติ\')">ไม่อนุมัติ</button>' +
+      '<button class="ok" onclick="decide([{kind:\'' + kind + '\',id:\'' + esc(id) + '\'}],\'อนุมัติ\')">อนุมัติ</button></div>';
+  }
+  function arm(k) {
+    if (ARM !== k) { ARM = k; render(); setTimeout(function () { if (ARM === k) { ARM = null; render(); } }, 5000); return; }
+    var all = D.todo.leave.map(function (x) { return { kind: 'leave', id: x.id }; }).concat(D.todo.adj.map(function (x) { return { kind: 'adj', id: x.id }; }));
+    decide(all, 'อนุมัติ');
+  }
+  function decide(items, decision) {
+    if (BUSY) return; BUSY = true;
+    items.forEach(function (it) { var el = $('r_' + it.id); if (el) el.classList.add('gone'); });
+    toast('กำลังบันทึก…');
+    api({ action: 'ownerDecide', items: items, decision: decision }).then(function (res) {
+      BUSY = false;
+      toast(res.ok ? res.message + (res.skipped && res.skipped.length ? ' · ข้าม ' + res.skipped.length : '') : res.message);
+      load();
+    }).catch(function () { BUSY = false; toast('บันทึกไม่สำเร็จ ลองใหม่'); load(); });
+  }
+
+  /* ---------- เดือนนี้ (เฉพาะหน่วยที่ให้คะแนนแล้ว) ---------- */
+  function pct(v) { return v == null ? '–' : v + '%'; }
+  function month() {
+    var M = D.score.month, h = '';
+    h += '<div class="box"><div class="h">📊 ' + thDate(D.month + '-01').split(' ')[1] + ' ถึงวันนี้ <small>' + D.score.rules.scored.join(', ') + ' เท่านั้น</small></div><div class="grid2">' +
+      '<div class="kpi"><b style="color:#067647">' + pct(M.rate) + '</b><span>มาตามกะ</span></div>' +
+      '<div class="kpi"><b style="color:#1570ef">' + pct(M.ontime) + '</b><span>ตรงเวลา</span></div>' +
+      '<div class="kpi"><b style="color:#dc6803">' + M.late + '</b><span>ครั้งที่สาย</span></div>' +
+      '<div class="kpi"><b style="color:#d92d20">' + M.absent + '</b><span>กะที่ขาด</span></div></div>' +
+      '<div class="note">ไม่ลงเวลาออก ' + M.forgot + ' ครั้ง</div></div>';
+    if (M.trend.length) {
+      h += '<div class="box"><div class="h">📈 รายวัน <small>สูง = มาตามกะ % · สีเขียว = ตรงเวลา</small></div><div class="cols">' + M.trend.map(function (x) {
+        var a = x.attend || 0, o = Math.round(a * (x.ontime || 0) / 100);
+        return '<div><i style="height:' + (0.6 * (a - o)) + 'px;background:#fedf89;border-radius:4px 4px 0 0;margin:0"></i><i style="height:' + (0.6 * o) + 'px;background:#12b76a;border-radius:0"></i>' + Number(x.d.slice(8)) + '</div>';
+      }).join('') + '</div></div>';
+    }
+    h += '<div class="box"><div class="h">🏆 รายสาขา <small>ตรงเวลา · มาตามกะ</small></div>' + (M.branches.length ? M.branches.map(function (b) {
+      var v = b.ontime || 0, col = v >= 90 ? '#12b76a' : v >= 75 ? '#f79009' : '#f04438';
+      return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="nm">' + esc(b.manager) + ' <span class="mt">' + esc(b.name) + '</span></span><span class="mt">' + pct(b.ontime) + ' · ' + pct(b.attend) + '</span></div>' +
+        '<div class="bar"><i style="width:' + v + '%;background:' + col + '"></i></div></div>';
+    }).join('') : '<div class="empty">ยังไม่มีข้อมูล</div>') + '</div>';
+    return h;
+  }
+
+  /* ---------- ขยายระบบ ---------- */
+  function rollout() {
+    var S = D.score, st = S.rules.steps, h = '';
+    h += '<div class="box"><div class="h">ขยายระบบไปทุกหน่วย <small>ยังไม่ให้คะแนน จนกว่าจะผ่านครบ</small></div><div class="note" style="margin-top:0">' +
+      st.map(function (x, i) { return (i + 1) + '. ' + x; }).join(' → ') + '<br>ลงทะเบียน = มีพนักงานในระบบและตั้งผู้จัดการแล้ว · ลงเวลาดี 2 สัปดาห์ = มาตามกะ ≥90% ลืมออก ≤10%</div></div>';
+    S.rollout.forEach(function (u) {
+      var open = OPEN === 'U_' + u.key;
+      h += '<div class="box" style="cursor:pointer" onclick="OPEN=OPEN===\'U_' + u.key + '\'?null:\'U_' + u.key + '\';render()"><div class="h">' + esc(u.name) +
+        ' <small>' + (u.scored ? '✅ ให้คะแนนแล้ว' : 'ขั้น ' + Math.min(u.step + 1, 5) + '/5 · ' + esc(st[Math.min(u.step, 4)])) + '</small></div>' +
+        '<div class="steps">' + st.map(function (x, i) { return '<i class="' + (i < u.step ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+        '<div class="mt" style="margin-top:6px">' + u.branches.length + ' จุด · ผูก LINE ' + u.linked + '/' + u.staff + ' คน · ผ่านครบ ' + u.done + ' จุด ' + (open ? '▲' : '▼') + '</div>' +
+        (open ? u.branches.map(function (b) {
+          return '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="nm">' + esc(b.name) + '</span><span class="mt">ขั้น ' + Math.min(b.step + 1, 5) + '/5</span></div>' +
+            '<div class="steps">' + st.map(function (x, i) { return '<i class="' + (i < b.step ? 'on' : '') + '"></i>'; }).join('') + '</div><div class="mt" style="margin-top:4px">' + esc(b.why) + '</div></div>';
+        }).join('') : '') + '</div>';
+    });
+    return h;
+  }
+
+  liff.init({ liffId: LIFF_ID }).then(function () {
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    load();
+    setInterval(function () { if (!ARM && !BUSY) load(); }, 5 * 60 * 1000);
+  }).catch(function () { $('app').innerHTML = '<div class="msg">เปิด LINE ไม่สำเร็จ</div>'; });
+</script>
+</body>
+</html>
