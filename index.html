@@ -85,6 +85,7 @@ table.wk th.lk{color:#1f3864}
 #ptSheet{z-index:60}#ptSheet h3{margin:0 0 6px;font-size:18px}#ptTime{font-size:34px;font-weight:700;margin:4px 0}#ptSheet .pt2{display:flex;gap:10px}#ptSheet .pt2 .go{margin-top:10px}#ptSheet .go.out{background:#f79009}#ptSheet .go.dim{background:#fff;color:#475467;border:1px solid #d0d5dd;font-size:16px;padding:12px}#ptBack{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:55}
 #rmSheet .why input{width:auto;padding:0}
 #rmSheet .hint,#rsSheet .hint,#ptSheet .hint{font-size:13px;color:#667085;margin:4px 0 8px}
+  #ptUndo.hide { display: none; }
   .pinlink { display: block; margin: 8px 0 0 auto; background: none; border: 0; color: #1f3864; font-size: 14px; text-decoration: underline; padding: 4px 0; }
 </style>
 </head>
@@ -238,6 +239,7 @@ table.wk th.lk{color:#1f3864}
       <button type="button" onclick="hide('welcome')">เข้าใจแล้ว เริ่มใช้งาน</button>
     </div>
     <div id="msg" class="msg"></div>
+    <button type="button" class="pinlink hide" id="ptUndo"></button>
   </div>
   <div class="foot">ระบบลงเวลาทำงาน · เวลาที่บันทึกใช้เวลาของเซิร์ฟเวอร์</div>
 </div>
@@ -336,7 +338,7 @@ table.wk th.lk{color:#1f3864}
       $('who').textContent = r.name;
       selfieRequired = r.selfieRequired !== false;
       $('selfieLabel').textContent = selfieRequired ? 'ถ่ายรูปนาฬิกาในร้าน (จำเป็น)' : 'ถ่ายรูปนาฬิกาในร้าน (ไม่บังคับ)';
-      open_('tabs'); open_('punchBox');
+      open_('tabs'); open_('punchBox'); ptAgain();
       // manager tabs at once from the last visit; leaveMine (slow) confirms below
       try { if (localStorage.getItem('ci_mgr') === '1') { isManager = true; $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); } } catch (e) { /* storage blocked */ }
       loadLeave();
@@ -362,6 +364,7 @@ table.wk th.lk{color:#1f3864}
     if (id === 'tabApprove') $('tabApprove').classList.remove('hide');
     if (id === 'tabTeam') $('tabTeam').classList.remove('hide');
     $('msg').className = 'msg';
+    if (id === 'tabPunch') ptAgain(); else hide('ptUndo');
   }
   TABS.forEach(function (t) {
     var b = $(t[0]);
@@ -402,7 +405,7 @@ table.wk th.lk{color:#1f3864}
   var KIND_NAME = { 'ช': 'เช้า', 'ส': 'สาย', 'ป': 'ปิดร้าน', 'ผจ': 'ผู้จัดการ' };
   function shiftName(s, abbr) {
     var k = (abbr && abbr[s]) || shiftKind(s);
-    return (KIND_NAME[k.replace(/\d+$/, '')] || '') + (/\d$/.test(k) ? ' ' + k.slice(-1) : '');
+    return (KIND_NAME[k.replace(/\d+$/, '')] || '') + (/\d$/.test(k) ? ' ' + k.match(/\d+$/)[0] : '');
   }
 
   function renderUpcoming(r) {
@@ -869,22 +872,40 @@ table.wk th.lk{color:#1f3864}
     $('ptTime').textContent = 'เวลา ' + hm(new Date());
     $('ptTitle').textContent = sug === 'OUT' ? 'ยืนยันออกงาน?' : sug === 'IN' ? 'ยืนยันเข้างาน?' : 'ลงเวลาเข้าหรือออกงาน?';
     $('ptHint').textContent = nx && nx.ok && nx.lastText ? 'ครั้งล่าสุดของคุณ: ' + nx.lastText : 'กดปุ่มให้ตรงกับที่ทำจริง ถ้ากดผิดให้ยกเลิก';
-    // the suggested choice goes first and big; the other stays one tap away
+    // the suggested choice is big; places never move: เข้างาน left, ออกงาน right
     $('ptIn').className = 'go' + (sug === 'OUT' ? ' dim' : '');
     $('ptOut').className = 'go out' + (sug === 'IN' ? ' dim' : '');
-    $('ptIn').parentNode.insertBefore(sug === 'OUT' ? $('ptOut') : $('ptIn'), $('ptIn').parentNode.firstChild);
     open_('ptBack'); open_('ptSheet');
   }
   function ptSend(type) {
     var pos = ptPos; if (!pos) return;
-    ptClose(); busy(true); show('กำลังบันทึก...', 'info');
+    ptClose(); hide('ptUndo'); busy(true); show('กำลังบันทึก...', 'info');
     call({ action: 'punch', branchId: branchId, type: type, lat: pos.coords.latitude, lng: pos.coords.longitude,
            accuracy: pos.coords.accuracy, photo: photoData }).then(function (r) {
       busy(false);
       show(r.message, r.ok ? 'ok' : 'err');
       if (r.ok) { photoData = null; $('preview').classList.add('hide'); $('photoText').classList.remove('hide'); $('photo').value = ''; }
+      if (r.ok && r.id) ptSaved({ id: r.id, type: r.type, hm: r.hm, at: Date.now() });
     }).catch(function (e) { busy(false); show('บันทึกไม่สำเร็จ: ' + (e && e.message ? e.message : e), 'err'); });
   }
+  /* a link to switch a wrong press (10 minutes, also after reopening the page) */
+  var ptTimer = null;
+  function ptSaved(x) {
+    var left = 9.5 * 60000 - (Date.now() - x.at), o = x.type === 'IN' ? 'OUT' : 'IN', w = { IN: 'เข้างาน', OUT: 'ออกงาน' };
+    if (!(left > 0)) return;
+    try { localStorage.setItem('ci_last', JSON.stringify(x)); } catch (e) { /* storage blocked */ }
+    $('ptUndo').textContent = w[x.type] + ' ' + x.hm + ' กดผิด? เปลี่ยนเป็น' + w[o]; $('ptUndo').disabled = false; open_('ptUndo');
+    $('ptUndo').onclick = function () {
+      $('ptUndo').disabled = true; show('กำลังแก้...', 'info');
+      call({ action: 'punchFlip', punchId: x.id, type: o }).then(function (r) {
+        show(r.message, r.ok ? 'ok' : 'err');
+        if (r.ok) ptSaved({ id: x.id, type: o, hm: x.hm, at: x.at }); else ptForget();
+      }).catch(function (e) { show('แก้ไม่สำเร็จ ลองอีกครั้ง: ' + (e && e.message ? e.message : e), 'err'); $('ptUndo').disabled = false; });
+    };
+    clearTimeout(ptTimer); ptTimer = setTimeout(ptForget, left);
+  }
+  function ptForget() { hide('ptUndo'); try { localStorage.removeItem('ci_last'); } catch (e) { /* storage blocked */ } }
+  function ptAgain() { try { var x = JSON.parse(localStorage.getItem('ci_last') || 'null'); if (x) ptSaved(x); } catch (e) { /* storage blocked */ } }
   $('ptIn').onclick = function () { ptSend('IN'); };
   $('ptOut').onclick = function () { ptSend('OUT'); };
   $('ptCancel').onclick = function () { ptClose(); show('ยกเลิกแล้ว ยังไม่ได้ลงเวลา', 'info'); };
