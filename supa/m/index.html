@@ -58,12 +58,14 @@ var LIFF_ID = '2013002799-GR4xy9ce';   // Mana's own LIFF app (endpoint = this f
 var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
   /* ---------- which server: backend.json decides. Unreadable = what it said last time, else BK_DEFAULT ---------- */
   var BK_FILE = '../backend.json', BK_DEFAULT = 'gas', BK_SUPA = 'https://dlcmywfvpxelgvtkbtll.supabase.co/functions/v1/';
+  // run the function in Singapore, next to the database (a query parameter needs no CORS preflight, unlike x-region)
+  var BK_REGION = '?forceFunctionRegion=ap-southeast-1';
   var bkRead = null, bkAt = 0, bkJob = null;
   function bkFrom(j) {
     // only on the test path (/supa/) may the address choose: ?backend=supabase or ?backend=gas
     var o = /\/supa\//.test(location.pathname) && /[?&]backend=(supabase|gas)(&|$)/.exec(location.search);
     var supa = (o ? o[1] : j.backend) === 'supabase';
-    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') : API_URL, mana: j.mana === 'supabase' };
+    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase' };
   }
   function backend() {
     if (bkRead && Date.now() - bkAt < 60000) return Promise.resolve(bkFrom(bkRead));

@@ -253,12 +253,14 @@ table.wk th.lk{color:#1f3864}
 
   /* ---------- which server: backend.json decides. Unreadable = what it said last time, else BK_DEFAULT ---------- */
   var BK_FILE = 'backend.json', BK_DEFAULT = 'gas', BK_SUPA = 'https://dlcmywfvpxelgvtkbtll.supabase.co/functions/v1/';
+  // run the function in Singapore, next to the database (a query parameter needs no CORS preflight, unlike x-region)
+  var BK_REGION = '?forceFunctionRegion=ap-southeast-1';
   var bkRead = null, bkAt = 0, bkJob = null;
   function bkFrom(j) {
     // only on the test path (/supa/) may the address choose: ?backend=supabase or ?backend=gas
     var o = /\/supa\//.test(location.pathname) && /[?&]backend=(supabase|gas)(&|$)/.exec(location.search);
     var supa = (o ? o[1] : j.backend) === 'supabase';
-    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') : API_URL, mana: j.mana === 'supabase' };
+    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase' };
   }
   function backend() {
     if (bkRead && Date.now() - bkAt < 60000) return Promise.resolve(bkFrom(bkRead));
@@ -930,42 +932,25 @@ table.wk th.lk{color:#1f3864}
   }
 
   /* ---------- Supabase only. GPS starts when the page opens and keeps the best recent reading ---------- */
-  var GPS_FRESH = 30000, GPS_GOOD = 50, gpsList = [], gpsId = null, gpsOff = null, gpsT0 = 0;
-  function gpsAdd(p) {
-    gpsList.push({ at: Date.now(), p: p });
-    gpsList = gpsList.filter(function (x) { return Date.now() - x.at < GPS_FRESH; });
-  }
-  function gpsBest() {
-    var best = null;
-    gpsList.forEach(function (x) { if (Date.now() - x.at < GPS_FRESH && (!best || x.p.coords.accuracy < best.coords.accuracy)) best = x.p; });
-    return best;
-  }
+  var GPS_FRESH = 10000, gpsLast = null, gpsId = null, gpsOff = null;
+  function gpsAdd(p) { gpsLast = { at: Date.now(), p: p }; }
   function gpsStop() { if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; } clearTimeout(gpsOff); }
   function gpsStart() {
     if (!navigator.geolocation || !navigator.geolocation.watchPosition) return;
     clearTimeout(gpsOff); gpsOff = setTimeout(gpsStop, 180000);   // saves battery if the page is left open
     if (gpsId !== null) return;
-    gpsT0 = Date.now();
     gpsId = navigator.geolocation.watchPosition(gpsAdd, function () { /* the tap reports a real failure */ }, { enableHighAccuracy: true, maximumAge: 0 });
   }
   var gpsWanted = false;
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { gpsStop(); gpsList = []; }
+    if (document.hidden) { gpsStop(); gpsLast = null; }
     else if (gpsWanted) gpsStart();
   });
-  /** A good reading at once if there is one; otherwise the best one once GPS has run 6 s (counted from page open), or the first one within 20 s. */
+  /** The newest reading if it is under 10 s old, otherwise a fresh one, asked exactly as the live page asks. */
   function getPosFast() {
-    return new Promise(function (res, rej) {
-      gpsStart();
-      var t0 = Date.now(), failed = false;
-      if (!gpsBest()) navigator.geolocation.getCurrentPosition(gpsAdd, function () { failed = true; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-      (function look() {
-        var b = gpsBest(), ms = Date.now() - t0;
-        if (b && (b.coords.accuracy <= GPS_GOOD || Date.now() - gpsT0 >= 6000)) return res(b);
-        if (!b && (failed || ms >= 20500)) return rej(new Error('no position'));
-        setTimeout(look, 200);
-      })();
-    });
+    gpsStart();
+    if (gpsLast && Date.now() - gpsLast.at < GPS_FRESH) return Promise.resolve(gpsLast.p);
+    return getPos();
   }
 
   /* ---------- Supabase only. เข้า or ออก is asked while the page opens ---------- */
