@@ -160,8 +160,9 @@ table.wk th.lk{color:#1f3864}
       <div id="histOff" class="quota"></div>
       <div class="sec">กะของฉัน 7 วันข้างหน้า</div>
       <div id="histNext" class="list"><div class="empty">กำลังโหลด...</div></div>
-      <div class="sec">ลงเวลาย้อนหลัง 7 วัน</div>
+      <div class="sec" id="histTitle">ลงเวลาย้อนหลัง 7 วัน</div>
       <div id="histList" class="list"><div class="empty">กำลังโหลด...</div></div>
+      <button class="go alt hide" id="hist30" type="button">ดูย้อนหลัง 30 วัน</button>
       <button type="button" class="pinlink" id="forgotPin2">ลืม PIN? ขอตั้งใหม่ (ใช้กับแอปสต็อก)</button>
       <div id="apBox" class="hide">
         <div class="sec">คำขอถึง HR (ผู้จัดการอนุมัติก่อน แล้ว HR)</div>
@@ -462,9 +463,22 @@ table.wk th.lk{color:#1f3864}
     }).join('');
   }
 
-  function loadHistory() {
-    $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
-    call({ action: 'history' }).then(function (r) {
+  var histNo = 0;
+  $('hist30').onclick = function () { loadHistory(30); };
+  function loadHistory(days) {
+    var no = ++histNo, more = $('hist30');
+    if (days) { more.disabled = true; more.textContent = 'กำลังโหลด...'; }
+    else {
+      $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+      $('histTitle').textContent = 'ลงเวลาย้อนหลัง 7 วัน';
+      hide('hist30');
+    }
+    call(days ? { action: 'history', days: days } : { action: 'history' }).catch(function (e) { if (!days) throw e; }).then(function (r) {
+      if (no !== histNo) return;
+      more.disabled = false; more.textContent = 'ดูย้อนหลัง 30 วัน';
+      if (days && !(r && r.ok)) { more.textContent = 'โหลดไม่สำเร็จ แตะเพื่อลองอีกครั้ง'; return; }
+      if (days) { hide('hist30'); $('histTitle').textContent = 'ลงเวลาย้อนหลัง ' + days + ' วัน'; }
+      else if (r && r.ok) backend().then(function (b) { if (!b.supa && no === histNo) open_('hist30'); });
       if (!r) return;
       if (!r.ok) { $('histList').innerHTML = '<div class="empty">' + esc(r.message || '') + '</div>'; $('histNext').innerHTML = ''; return; }
       renderUpcoming(r);
@@ -473,7 +487,7 @@ table.wk th.lk{color:#1f3864}
       $('histOff').innerHTML = '<span>วันหยุดเดือนนี้ ' + used + ' จาก ' + o.required + ' วัน' +
         (o.pending ? ' (รออนุมัติ ' + o.pending + ')' : '') + '</span>' +
         (o.left ? '<span>ต้องลงวันหยุดอีก ' + o.left + ' วัน</span>' : '');
-      if (!(r.days || []).length) { $('histList').innerHTML = '<div class="empty">ยังไม่มีการลงเวลาใน 7 วันที่ผ่านมา</div>'; return; }
+      if (!(r.days || []).length) { $('histList').innerHTML = '<div class="empty">ยังไม่มีการลงเวลาใน ' + (days || 7) + ' วันที่ผ่านมา</div>'; return; }
       $('histList').innerHTML = r.days.map(function (d) {
         var tag, cls;
         if (d.status === 'สาย') { tag = 'สาย ' + d.lateMin + ' นาที'; cls = 'r'; }
