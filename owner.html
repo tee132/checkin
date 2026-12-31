@@ -112,6 +112,42 @@
 <script>
   var LIFF_ID = '2013002799-hRe7uKEx';
   var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
+  /* ---------- which server: backend.json decides. Unreadable = what it said last time, else BK_DEFAULT ---------- */
+  var BK_FILE = 'backend.json', BK_DEFAULT = 'gas', BK_SUPA = 'https://dlcmywfvpxelgvtkbtll.supabase.co/functions/v1/';
+  // run the function in Singapore, next to the database (a query parameter needs no CORS preflight, unlike x-region)
+  var BK_REGION = '?forceFunctionRegion=ap-southeast-1';
+  var bkRead = null, bkAt = 0, bkJob = null;
+  function bkFrom(j) {
+    // only on the test path (/supa/) may the address choose: ?backend=supabase or ?backend=gas
+    var o = /\/supa\//.test(location.pathname) && /[?&]backend=(supabase|gas)(&|$)/.exec(location.search);
+    var supa = (o ? o[1] : j.backend) === 'supabase';
+    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase',
+      // T12 shadow days only: a copy of each clock-in also goes to the TEST function (never to the real one)
+      shadow: !supa && j.shadow === 'api-test' ? BK_SUPA + 'api-test' + BK_REGION : '' };
+  }
+  function backend() {
+    if (bkRead && Date.now() - bkAt < 60000) return Promise.resolve(bkFrom(bkRead));
+    if (!bkJob) {
+      var key = 'ci_backend:' + new URL(BK_FILE, location.href).pathname;
+      var stop = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (stop) stop.abort(); }, 3000);
+      bkJob = fetch(BK_FILE + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store', signal: stop ? stop.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error('backend.json'); return r.json(); })
+        .then(function (j) {
+          if (j.backend !== 'gas' && j.backend !== 'supabase') throw new Error('backend.json');
+          try { localStorage.setItem(key, JSON.stringify(j)); } catch (e) { /* storage blocked */ }
+          return j;
+        })
+        .catch(function () {
+          var last = null;
+          try { last = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { /* storage blocked */ }
+          return bkRead || last || { backend: BK_DEFAULT };
+        })
+        .then(function (j) { clearTimeout(timer); bkJob = null; bkRead = j; bkAt = Date.now(); return j; });
+    }
+    return bkJob.then(bkFrom);
+  }
+  backend();
   var D = null, TAB = 'mgr', OPEN = null, ARM = null, BUSY = false;
   var COL = { in: '#12b76a', done: '#98a2b3', late: '#f79009', abs: '#f04438', noapp: '#7a5af8', up: '#e4e7ec' };
 
@@ -122,7 +158,7 @@
 
   function api(payload) {
     payload.idToken = liff.getIDToken();
-    return fetch(API_URL, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
+    return backend().then(function (b) { return fetch(b.url, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }); })
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res.ok && res.expired) { liff.logout(); liff.login({ redirectUri: location.href }); throw new Error('relogin'); }

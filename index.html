@@ -251,6 +251,43 @@ table.wk th.lk{color:#1f3864}
   var API_URL = 'https://script.google.com/macros/s/AKfycbwa1t3EwWWDrFk3XAkADaqGkM0BsXF4WzFydKF9zjQowjyhccGPVP2rFS7ZiEDb5Z5O/exec';
   // -------------------------------------------
 
+  /* ---------- which server: backend.json decides. Unreadable = what it said last time, else BK_DEFAULT ---------- */
+  var BK_FILE = 'backend.json', BK_DEFAULT = 'gas', BK_SUPA = 'https://dlcmywfvpxelgvtkbtll.supabase.co/functions/v1/';
+  // run the function in Singapore, next to the database (a query parameter needs no CORS preflight, unlike x-region)
+  var BK_REGION = '?forceFunctionRegion=ap-southeast-1';
+  var bkRead = null, bkAt = 0, bkJob = null;
+  function bkFrom(j) {
+    // only on the test path (/supa/) may the address choose: ?backend=supabase or ?backend=gas
+    var o = /\/supa\//.test(location.pathname) && /[?&]backend=(supabase|gas)(&|$)/.exec(location.search);
+    var supa = (o ? o[1] : j.backend) === 'supabase';
+    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase',
+      // T12 shadow days only: a copy of each clock-in also goes to the TEST function (never to the real one)
+      shadow: !supa && j.shadow === 'api-test' ? BK_SUPA + 'api-test' + BK_REGION : '' };
+  }
+  function backend() {
+    if (bkRead && Date.now() - bkAt < 60000) return Promise.resolve(bkFrom(bkRead));
+    if (!bkJob) {
+      var key = 'ci_backend:' + new URL(BK_FILE, location.href).pathname;
+      var stop = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (stop) stop.abort(); }, 3000);
+      bkJob = fetch(BK_FILE + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store', signal: stop ? stop.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error('backend.json'); return r.json(); })
+        .then(function (j) {
+          if (j.backend !== 'gas' && j.backend !== 'supabase') throw new Error('backend.json');
+          try { localStorage.setItem(key, JSON.stringify(j)); } catch (e) { /* storage blocked */ }
+          return j;
+        })
+        .catch(function () {
+          var last = null;
+          try { last = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { /* storage blocked */ }
+          return bkRead || last || { backend: BK_DEFAULT };
+        })
+        .then(function (j) { clearTimeout(timer); bkJob = null; bkRead = j; bkAt = Date.now(); return j; });
+    }
+    return bkJob.then(bkFrom);
+  }
+  backend();
+
   var $ = function (id) { return document.getElementById(id); };
   var branchId = '', photoData = null, selfieRequired = true, retried = false;
 
@@ -286,7 +323,7 @@ table.wk th.lk{color:#1f3864}
       return Promise.resolve({ ok: false, message: 'LINE ไม่ส่งข้อมูลยืนยันตัวตน กรุณาปิดหน้านี้ (X มุมขวาบน) แล้วเปิดลิงก์ใหม่' });
     }
     try { sessionStorage.removeItem('tokReload'); } catch (e) { /* ignore */ }
-    return fetch(API_URL, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
+    return backend().then(function (b) { return fetch(b.url, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }); })
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (res && res.expired && !retried) {   // LINE token aged out: log in again, once
@@ -308,6 +345,7 @@ table.wk th.lk{color:#1f3864}
       // read the branch only after init: LINE adds its own parameters to the address
       branchId = new URLSearchParams(location.search).get('b') || '';
       if (!branchId) { $('branchName').textContent = ''; show('กรุณาสแกน QR ที่สาขาเพื่อเปิดหน้านี้', 'err'); return; }
+      backend().then(function (b) { if (b.supa) nxFetch(); });
       return call({ action: 'whoami', branchId: branchId }).then(function (r) { render(r); checkPin(); });
     }).catch(function (e) {
       $('branchName').textContent = '';
@@ -339,6 +377,7 @@ table.wk th.lk{color:#1f3864}
       selfieRequired = r.selfieRequired !== false;
       $('selfieLabel').textContent = selfieRequired ? 'ถ่ายรูปนาฬิกาในร้าน (จำเป็น)' : 'ถ่ายรูปนาฬิกาในร้าน (ไม่บังคับ)';
       open_('tabs'); open_('punchBox'); ptAgain();
+      backend().then(function (b) { if (b.supa) { gpsWanted = true; gpsStart(); } });
       // manager tabs at once from the last visit; leaveMine (slow) confirms below
       try { if (localStorage.getItem('ci_mgr') === '1') { isManager = true; $('tabApprove').classList.remove('hide'); $('tabTeam').classList.remove('hide'); } } catch (e) { /* storage blocked */ }
       loadLeave();
@@ -849,17 +888,102 @@ table.wk th.lk{color:#1f3864}
       c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       photoData = c.toDataURL('image/jpeg', 0.7);
+      photoSend();
       URL.revokeObjectURL(url);
       $('preview').src = photoData; $('preview').classList.remove('hide'); $('photoText').classList.add('hide');
     };
     img.src = url;
   };
 
-  function getPos() {
+  function getPos(fast) {
+    if (fast) return getPosFast();
     return new Promise(function (res, rej) {
       if (!navigator.geolocation) return rej(new Error('no geolocation'));
       navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     });
+  }
+
+  /* ---------- Supabase only. The photo goes up as soon as it is taken; the tap then sends only its path ---------- */
+  var photoPath = '', photoJob = null, photoNo = 0;
+  function photoBlob(data) {
+    var bin = atob(data.split(',')[1]), a = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: 'image/jpeg' });
+  }
+  function photoSend() {
+    var no = ++photoNo, data = photoData;
+    photoPath = '';
+    photoJob = backend().then(function (b) {
+      if (!b.supa) return;
+      return call({ action: 'photoUrl' }).then(function (r) {
+        if (!r || !r.ok || no !== photoNo) return;
+        return fetch(r.url, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: photoBlob(data) })
+          .then(function (res) { if (res.ok && no === photoNo) photoPath = r.path; });
+      });
+    }).catch(function () { /* the tap sends the photo itself */ }).then(function () { if (no === photoNo) photoJob = null; });
+  }
+  function photoClear() { photoNo++; photoPath = ''; photoJob = null; }
+  function within(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(res, ms); })]); }
+  /** T12 shadow: after Apps Script answered, send the same clock-in to the test copy. Not awaited, result not shown. */
+  function shadowSend(url, b) {
+    if (!url || !b.idToken) return;
+    try {
+      var stop = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = stop ? setTimeout(function () { stop.abort(); }, 30000) : null;
+      fetch(url, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: stop ? stop.signal : undefined })
+        .catch(function () {}).then(function () { if (timer) clearTimeout(timer); });
+    }
+    catch (e) { /* the shadow must never touch the real clock-in */ }
+  }
+  function sendPunch(body) {
+    var full = function () { var b = {}; Object.keys(body).forEach(function (k) { b[k] = body[k]; }); b.photo = photoData; return call(b); };
+    return (photoJob ? within(photoJob, 8000) : Promise.resolve()).then(backend).then(function (bk) {
+      if (!bk.supa && bk.shadow) {
+        var s = {}; Object.keys(body).forEach(function (k) { s[k] = body[k]; }); s.photo = photoData;
+        return call(s).then(function (r) { shadowSend(bk.shadow, s); return r; });
+      }
+      if (!bk.supa || !photoPath) return full();
+      var b = {}; Object.keys(body).forEach(function (k) { b[k] = body[k]; }); b.photoPath = photoPath;
+      return call(b).then(function (r) { return r && r.needPhoto ? full() : r; });
+    });
+  }
+
+  /* ---------- Supabase only. GPS starts when the page opens and keeps the best recent reading ---------- */
+  var GPS_FRESH = 10000, gpsLast = null, gpsId = null, gpsOff = null;
+  function gpsAdd(p) { gpsLast = { at: Date.now(), p: p }; }
+  function gpsStop() { if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; } clearTimeout(gpsOff); }
+  function gpsStart() {
+    if (!navigator.geolocation || !navigator.geolocation.watchPosition) return;
+    clearTimeout(gpsOff); gpsOff = setTimeout(gpsStop, 180000);   // saves battery if the page is left open
+    if (gpsId !== null) return;
+    gpsId = navigator.geolocation.watchPosition(gpsAdd, function () { /* the tap reports a real failure */ }, { enableHighAccuracy: true, maximumAge: 0 });
+  }
+  var gpsWanted = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { gpsStop(); gpsLast = null; }
+    else if (gpsWanted) gpsStart();
+  });
+  /** The newest reading if it is under 10 s old, otherwise a fresh one, asked exactly as the live page asks. */
+  function getPosFast() {
+    gpsStart();
+    if (gpsLast && Date.now() - gpsLast.at < GPS_FRESH) return Promise.resolve(gpsLast.p);
+    return getPos();
+  }
+
+  /* ---------- Supabase only. เข้า or ออก is asked while the page opens ---------- */
+  var nx = null, nxAt = 0, nxJob = null, nxNo = 0;
+  function nxFetch() {
+    if (nxJob) return nxJob;
+    var no = nxNo;
+    nxJob = call({ action: 'punchNext', branchId: branchId })
+      .then(function (r) { if (no === nxNo && r && r.ok) { nx = r; nxAt = Date.now(); } return r; })
+      .catch(function () { return null; }).then(function (r) { if (no === nxNo) nxJob = null; return r; });
+    return nxJob;
+  }
+  function nxForget() { nxNo++; nx = null; nxJob = null; }
+  function nxGet() {
+    if (nx && Date.now() - nxAt < 60000) return Promise.resolve(nx);
+    return within(nxFetch(), 8000);
   }
 
   /* ---------- confirm before saving a tap: staff choose เข้างาน or ออกงาน (stored as IN/OUT) ---------- */
@@ -880,11 +1004,12 @@ table.wk th.lk{color:#1f3864}
   function ptSend(type) {
     var pos = ptPos; if (!pos) return;
     ptClose(); hide('ptUndo'); busy(true); show('กำลังบันทึก...', 'info');
-    call({ action: 'punch', branchId: branchId, type: type, lat: pos.coords.latitude, lng: pos.coords.longitude,
-           accuracy: pos.coords.accuracy, photo: photoData }).then(function (r) {
+    sendPunch({ action: 'punch', branchId: branchId, type: type, lat: pos.coords.latitude, lng: pos.coords.longitude,
+           accuracy: pos.coords.accuracy }).then(function (r) {
       busy(false);
       show(r.message, r.ok ? 'ok' : 'err');
-      if (r.ok) { photoData = null; $('preview').classList.add('hide'); $('photoText').classList.remove('hide'); $('photo').value = ''; }
+      nxForget();
+      if (r.ok) { photoClear(); photoData = null; $('preview').classList.add('hide'); $('photoText').classList.remove('hide'); $('photo').value = ''; }
       if (r.ok && r.id) ptSaved({ id: r.id, type: r.type, hm: r.hm, at: Date.now() });
     }).catch(function (e) { busy(false); show('บันทึกไม่สำเร็จ: ' + (e && e.message ? e.message : e), 'err'); });
   }
@@ -898,6 +1023,7 @@ table.wk th.lk{color:#1f3864}
     $('ptUndo').onclick = function () {
       $('ptUndo').disabled = true; show('กำลังแก้...', 'info');
       call({ action: 'punchFlip', punchId: x.id, type: o }).then(function (r) {
+        nxForget();
         show(r.message, r.ok ? 'ok' : 'err');
         if (r.ok) ptSaved({ id: x.id, type: o, hm: x.hm, at: x.at }); else ptForget();
       }).catch(function (e) { show('แก้ไม่สำเร็จ ลองอีกครั้ง: ' + (e && e.message ? e.message : e), 'err'); $('ptUndo').disabled = false; });
@@ -915,10 +1041,15 @@ table.wk th.lk{color:#1f3864}
     if (selfieRequired && !photoData) { show('กรุณาถ่ายรูปนาฬิกาในร้านก่อน', 'err'); return; }
     busy(true); show('กำลังหาตำแหน่ง GPS...', 'info');
     var pos;
-    getPos().then(function (p) {
-      pos = p;
-      return call({ action: 'punchNext', branchId: branchId }).catch(function () { return null; });
-    }, function () {
+    var bk;
+    backend().then(function (b) {
+      bk = b;
+      var ahead = b.supa ? nxGet() : null;
+      return getPos(b.supa).then(function (p) {
+        pos = p;
+        return ahead || call({ action: 'punchNext', branchId: branchId }).catch(function () { return null; });
+      });
+    }).then(null, function () {
       busy(false);
       show('อ่านตำแหน่งไม่ได้ กรุณาเปิด Location ให้แอป LINE ในตั้งค่าของมือถือ แล้วลองใหม่', 'err');
       return 'nogps';

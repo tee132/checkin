@@ -927,7 +927,12 @@ table.wk th.lk{color:#1f3864}
   /** T12 shadow: after Apps Script answered, send the same clock-in to the test copy. Not awaited, result not shown. */
   function shadowSend(url, b) {
     if (!url || !b.idToken) return;
-    try { fetch(url, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }).catch(function () {}); }
+    try {
+      var stop = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = stop ? setTimeout(function () { stop.abort(); }, 30000) : null;
+      fetch(url, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: stop ? stop.signal : undefined })
+        .catch(function () {}).then(function () { if (timer) clearTimeout(timer); });
+    }
     catch (e) { /* the shadow must never touch the real clock-in */ }
   }
   function sendPunch(body) {
