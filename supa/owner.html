@@ -121,7 +121,9 @@
     // only on the test path (/supa/) may the address choose: ?backend=supabase or ?backend=gas
     var o = /\/supa\//.test(location.pathname) && /[?&]backend=(supabase|gas)(&|$)/.exec(location.search);
     var supa = (o ? o[1] : j.backend) === 'supabase';
-    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase' };
+    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase',
+      // T12 shadow days only: a copy of each clock-in also goes to the TEST function (never to the real one)
+      shadow: !supa && j.shadow === 'api-test' ? BK_SUPA + 'api-test' + BK_REGION : '' };
   }
   function backend() {
     if (bkRead && Date.now() - bkAt < 60000) return Promise.resolve(bkFrom(bkRead));

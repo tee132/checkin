@@ -260,7 +260,9 @@ table.wk th.lk{color:#1f3864}
     // only on the test path (/supa/) may the address choose: ?backend=supabase or ?backend=gas
     var o = /\/supa\//.test(location.pathname) && /[?&]backend=(supabase|gas)(&|$)/.exec(location.search);
     var supa = (o ? o[1] : j.backend) === 'supabase';
-    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase' };
+    return { supa: supa, url: supa ? BK_SUPA + (/^api(-test)?$/.test(j.fn) ? j.fn : 'api') + BK_REGION : API_URL, mana: j.mana === 'supabase',
+      // T12 shadow days only: a copy of each clock-in also goes to the TEST function (never to the real one)
+      shadow: !supa && j.shadow === 'api-test' ? BK_SUPA + 'api-test' + BK_REGION : '' };
   }
   function backend() {
     if (bkRead && Date.now() - bkAt < 60000) return Promise.resolve(bkFrom(bkRead));
@@ -922,9 +924,19 @@ table.wk th.lk{color:#1f3864}
   }
   function photoClear() { photoNo++; photoPath = ''; photoJob = null; }
   function within(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(res, ms); })]); }
+  /** T12 shadow: after Apps Script answered, send the same clock-in to the test copy. Not awaited, result not shown. */
+  function shadowSend(url, b) {
+    if (!url || !b.idToken) return;
+    try { fetch(url, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }).catch(function () {}); }
+    catch (e) { /* the shadow must never touch the real clock-in */ }
+  }
   function sendPunch(body) {
     var full = function () { var b = {}; Object.keys(body).forEach(function (k) { b[k] = body[k]; }); b.photo = photoData; return call(b); };
     return (photoJob ? within(photoJob, 8000) : Promise.resolve()).then(backend).then(function (bk) {
+      if (!bk.supa && bk.shadow) {
+        var s = {}; Object.keys(body).forEach(function (k) { s[k] = body[k]; }); s.photo = photoData;
+        return call(s).then(function (r) { shadowSend(bk.shadow, s); return r; });
+      }
       if (!bk.supa || !photoPath) return full();
       var b = {}; Object.keys(body).forEach(function (k) { b[k] = body[k]; }); b.photoPath = photoPath;
       return call(b).then(function (r) { return r && r.needPhoto ? full() : r; });
