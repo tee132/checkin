@@ -1,1 +1,1 @@
-{"backend":"gas","fn":"api-test","shadow":"api-test"}
+{"backend":"supabase","fn":"api"}
