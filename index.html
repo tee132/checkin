@@ -110,6 +110,7 @@ table.wk th.lk{color:#1f3864}
       <label id="selfieLabel">ถ่ายรูปนาฬิกาในร้าน</label>
       <label class="photo" for="photo"><span id="photoText">แตะเพื่อถ่ายรูปนาฬิกาของสาขา<br>ให้เห็นเวลาชัดเจน</span><img id="preview" class="hide" alt=""></label>
       <input id="photo" type="file" accept="image/*" capture="environment" class="hide">
+      <div id="gpsLine" class="hide" style="font-size:14px;margin:10px 0 0" role="status"></div>
       <button class="go" id="goPunch" type="button">ลงเวลา</button>
     </div>
 
@@ -962,26 +963,94 @@ table.wk th.lk{color:#1f3864}
     });
   }
 
-  /* ---------- Supabase only. GPS starts when the page opens and keeps the best recent reading ---------- */
-  var GPS_FRESH = 10000, gpsLast = null, gpsId = null, gpsOff = null;
-  function gpsAdd(p) { gpsLast = { at: Date.now(), p: p }; }
-  function gpsStop() { if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; } clearTimeout(gpsOff); }
+  /* ---------- Supabase only. Location check: readings start when the page opens; old or rough ones are not used ---------- */
+  var GPS_FRESH = 10000, GPS_GOOD = 50, GPS_SETTLE = 10000, GPS_AGAIN = 12000, GPS_MOVED = 100;
+  var gpsHist = [], gpsId = null, gpsOff = null, gpsSince = 0, gpsPrev = 0, gpsDenied = false, gpsTick = null;
+  function gpsAdd(p) {
+    var now = Date.now(), ts = Number(p.timestamp) || 0, age = now - ts;
+    // live = taken in the last 10 s, or newer than the reading before it (a phone whose clock is wrong still counts)
+    var live = (age > -5000 && age < GPS_FRESH) || (gpsPrev > 0 && ts > gpsPrev + 200);
+    gpsPrev = ts; gpsDenied = false;
+    gpsHist.push({ at: now, p: p, live: live });
+    if (gpsHist.length > 30) gpsHist.shift();
+    gpsShow();
+  }
+  /** Live readings of the last 10 s: the newest good one; any = true also takes the least rough one. */
+  function gpsBest(any, ok) {
+    var best = null, now = Date.now();
+    for (var i = gpsHist.length - 1; i >= 0; i--) {
+      var g = gpsHist[i], acc = g.p.coords.accuracy;
+      if (now - g.at > GPS_FRESH || !g.live || (ok && !ok(g.p))) continue;
+      if (acc <= GPS_GOOD) return g.p;
+      if (!best || acc < best.coords.accuracy) best = g.p;
+    }
+    return any ? best : null;
+  }
+  function gpsErr(e) { if (e && e.code === 1) { gpsDenied = true; gpsShow(); } }
+  function gpsShow() {
+    var el = $('gpsLine'), g = gpsBest(true), s, c = '#667085';
+    if (gpsId === null) { el.classList.add('hide'); return; }
+    if (gpsDenied) { s = 'ตำแหน่ง: ปิดอยู่ กรุณาเปิด Location ให้แอป LINE'; c = '#b42318'; }
+    else if (!g) s = 'ตำแหน่ง: กำลังตรวจ...';
+    else if (g.coords.accuracy <= GPS_GOOD) { s = 'ตำแหน่ง: พร้อมแล้ว ✓'; c = '#05603a'; }
+    else { s = 'ตำแหน่ง: สัญญาณยังอ่อน รอสักครู่หรือขยับไปใกล้ประตู'; c = '#b54708'; }
+    if (el.textContent !== s) el.textContent = s;
+    el.style.color = c; el.classList.remove('hide');
+  }
+  function gpsStop() {
+    if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; }
+    clearTimeout(gpsOff); clearInterval(gpsTick); gpsShow();
+  }
   function gpsStart() {
     if (!navigator.geolocation || !navigator.geolocation.watchPosition) return;
     clearTimeout(gpsOff); gpsOff = setTimeout(gpsStop, 180000);   // saves battery if the page is left open
     if (gpsId !== null) return;
-    gpsId = navigator.geolocation.watchPosition(gpsAdd, function () { /* the tap reports a real failure */ }, { enableHighAccuracy: true, maximumAge: 0 });
+    gpsHist = []; gpsPrev = 0; gpsSince = Date.now();
+    gpsId = navigator.geolocation.watchPosition(gpsAdd, gpsErr, { enableHighAccuracy: true, maximumAge: 0 });
+    clearInterval(gpsTick); gpsTick = setInterval(gpsShow, 1000); gpsShow();
   }
   var gpsWanted = false;
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { gpsStop(); gpsLast = null; }
+    if (document.hidden) { gpsStop(); gpsHist = []; }
     else if (gpsWanted) gpsStart();
   });
-  /** The newest reading if it is under 10 s old, otherwise a fresh one, asked exactly as the live page asks. */
+  /** A good live reading at once; otherwise up to 10 s for the phone to settle, then the least rough one. */
   function getPosFast() {
     gpsStart();
-    if (gpsLast && Date.now() - gpsLast.at < GPS_FRESH) return Promise.resolve(gpsLast.p);
-    return getPos();
+    var failed = null, t0 = Date.now();
+    if (!gpsBest(true)) getPos().then(gpsAdd, function (e) { failed = e || new Error('gps'); gpsErr(e); });
+    return new Promise(function (res, rej) {
+      (function look() {
+        var g = gpsBest(), now = Date.now();
+        if (!g && now >= Math.max(t0 + 1000, gpsSince + GPS_SETTLE)) {
+          g = gpsBest(true);
+          if (!g && now < t0 + 8000) { setTimeout(look, 200); return; }   // only old readings so far: give the phone 8 s
+          // nothing proven live: the newest answer of the phone, as the page always did
+          if (!g && gpsHist.length && now - gpsHist[gpsHist.length - 1].at < 30000) g = gpsHist[gpsHist.length - 1].p;
+        }
+        if (g) return res(g);
+        if (failed && !gpsHist.length) return rej(failed);
+        if (now - t0 > 25000) return rej(new Error('gps'));
+        setTimeout(look, 200);
+      })();
+    });
+  }
+  function gpsM(a, b) {
+    var r = Math.PI / 180, x = (b.longitude - a.longitude) * r * Math.cos((a.latitude + b.latitude) / 2 * r), y = (b.latitude - a.latitude) * r;
+    return Math.sqrt(x * x + y * y) * 6371000;
+  }
+  /** The server said "outside": start over and wait for a reading somewhere else. Nothing else in 12 s = null, they really are there. */
+  function gpsAgain(bad) {
+    gpsStop(); gpsStart();
+    getPos().then(gpsAdd, function () {});
+    var t0 = Date.now(), other = function (p) { return gpsM(p.coords, bad.coords) > GPS_MOVED; };
+    return new Promise(function (res) {
+      (function look() {
+        var end = Date.now() - t0 > GPS_AGAIN, g = gpsBest(end, other);
+        if (g || end) return res(g);
+        setTimeout(look, 200);
+      })();
+    });
   }
 
   /* ---------- Supabase only. เข้า or ออก is asked while the page opens ---------- */
@@ -1017,9 +1086,20 @@ table.wk th.lk{color:#1f3864}
   }
   function ptSend(type) {
     var pos = ptPos; if (!pos) return;
+    pos = gpsBest() || pos;   // the sheet may have been open for a while
+    var send = function (p) {
+      return sendPunch({ action: 'punch', branchId: branchId, type: type, lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
+    };
     ptClose(); hide('ptUndo'); busy(true); show('กำลังบันทึก...', 'info');
-    sendPunch({ action: 'punch', branchId: branchId, type: type, lat: pos.coords.latitude, lng: pos.coords.longitude,
-           accuracy: pos.coords.accuracy }).then(function (r) {
+    send(pos).then(function (r) {
+      if (!r || !r.outside || gpsId === null) return r;
+      show('ตำแหน่งยังไม่ตรง กำลังตรวจอีกครั้ง รอสักครู่...', 'info');
+      return gpsAgain(pos).then(function (p) {
+        if (!p) { r.message = 'ตรวจตำแหน่งซ้ำแล้ว ' + r.message; return r; }
+        show('กำลังบันทึก...', 'info');
+        return send(p);
+      });
+    }).then(function (r) {
       busy(false);
       show(r.message, r.ok ? 'ok' : 'err');
       nxForget();
